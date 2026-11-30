@@ -1858,7 +1858,13 @@ button {
 /* Loaded messages are wrapped for search anchors; keep user bubbles right. */
 .chat-anchor.user {
 	align-self: flex-end;
-	max-width: 85%;
+	/* Size to the bubble, capped by the list. The bubble's own 85% is removed
+	   below — nesting two 85% caps made even short messages wrap early. */
+	max-width: min(85%, 900px);
+}
+
+.chat-anchor.user > .msg.user {
+	max-width: 100%;
 }
 
 .chat-anchor.chat-hit {

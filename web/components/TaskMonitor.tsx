@@ -14,6 +14,8 @@ interface TaskMonitorProps {
 	readonly inline?: boolean;
 	/** When set, only this conversation's tasks are shown (no cross-session bleed). */
 	readonly sessionId?: string;
+	/** Scrolls to the task's card in the current transcript. */
+	readonly onLocateTask?: (taskId: string) => void;
 }
 
 function elapsed(since: number): string {
@@ -40,9 +42,12 @@ function elapsed(since: number): string {
  * stop button is explicit about what it actually does — interrupt the owning
  * turn, or kill its process — instead of pretending to have finer control.
  */
-export function TaskMonitor({ onOpenSession, inline = false, sessionId }: TaskMonitorProps) {
+export function TaskMonitor({ onOpenSession, inline = false, sessionId, onLocateTask }: TaskMonitorProps) {
 	const [tasks, setTasks] = useState<readonly MonitorTask[]>([]);
-	const [open, setOpen] = useState(inline);
+	// Inline in the chat pane is always expanded — it lives under the composer
+	// and should show task state without another click. Only the top-bar variant
+	// is collapsible.
+	const [open, setOpen] = useState(true);
 	const [busy, setBusy] = useState<string | undefined>(undefined);
 	const [, setTick] = useState(0);
 	// `setTick` keeps the elapsed-time labels moving between polls.
@@ -128,8 +133,10 @@ export function TaskMonitor({ onOpenSession, inline = false, sessionId }: TaskMo
 									<button
 										type="button"
 										className="chip"
-										title={t('打开所属会话')}
-										onClick={() => onOpenSession(task.sessionId)}
+										title={onLocateTask ? t('在当前会话中定位到该任务卡片') : t('打开所属会话')}
+										onClick={() => onLocateTask
+											? onLocateTask(task.taskId)
+											: onOpenSession(task.sessionId)}
 									>
 										{t('定位')}
 									</button>

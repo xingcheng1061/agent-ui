@@ -313,21 +313,27 @@ class AgentConnection implements AgentConnectionHandle {
 			return;
 		}
 		if (event.type === 'result' || event.type === 'exit') {
-			// The turn is over: the jsonl owns it from here, so the log is dropped.
-			clearStreamEvents(sessionId);
-			// Refresh the cached page *while nobody is watching*, so switching back
-			// reads the finished turn from cache instead of the stale snapshot from
-			// before this turn. Without this, clearing the log leaves the browser
-			// with old text and no events to replay until a background revalidate.
+			// Do not drop the stream yet. The jsonl is supposed to own the turn
+			// from here, but the CLI can flush its final record slightly after
+			// `result`; clearing first leaves a window where neither the stream
+			// nor the cached page has the tail. Keep the events until a fresh
+			// transcript read has refreshed the cache, then retire the log.
 			if (sessionId) {
-				// The CLI writes the final record just before `result`, but a small
-				// delay covers the filesystem flush; a revalidate later corrects it
-				// anyway if this read lands too early.
 				window.setTimeout(() => {
 					void getTranscript(sessionId)
-						.then(page => writeCachedTranscript(sessionId, page))
-						.catch(() => undefined);
+						.then(page => {
+							writeCachedTranscript(sessionId, page);
+							// The cache now holds the finished turn; replaying the
+							// stream would duplicate it, so it is safe to clear.
+							clearStreamEvents(sessionId);
+						})
+						.catch(() => {
+							// Read failed: keep the stream so the tail is still
+							// replayable if this conversation is reopened.
+						});
 				}, 300);
+			} else {
+				clearStreamEvents(sessionId);
 			}
 			this._busy = false;
 			this._armIdle();

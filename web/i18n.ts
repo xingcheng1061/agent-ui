@@ -142,6 +142,8 @@ const EN: Readonly<Record<string, string>> = {
 	'语音识别需要联网，当前网络不可用': 'Voice recognition needs a network connection',
 	'语音输入失败：{detail}': 'Voice input failed: {detail}',
 	'排序方式': 'Sort by',
+	'在当前会话中定位到该任务卡片': 'Jump to this task card in the current conversation',
+	'该任务卡片不在当前加载的消息中': 'That task card is not in the currently loaded messages',
 	'其余会话的分组方式': 'How the other conversations are filed',
 	'按项目': 'By project',
 	'按时间': 'By time',

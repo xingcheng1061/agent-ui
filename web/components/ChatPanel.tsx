@@ -286,20 +286,30 @@ function dropDurableDeltas(
 	events: readonly AgentServerEvent[],
 	history: readonly TranscriptItem[],
 ): readonly AgentServerEvent[] {
-	const durable = new Set<string>();
+	// A messageId alone is not proof the durable copy is complete: the cache
+	// can hold a mid-stream snapshot written just after `result`. Keep the full
+	// text per message and only drop a delta the history really contains.
+	const durableText = new Map<string, string>();
 	for (const item of history) {
 		if (item.messageId && (item.kind === 'assistant' || item.kind === 'thinking')) {
-			durable.add(item.messageId);
+			durableText.set(item.messageId, (durableText.get(item.messageId) ?? '') + (item.text ?? ''));
 		}
 	}
-	if (durable.size === 0) {
+	if (durableText.size === 0) {
 		return events;
 	}
 	return events.filter(event => {
 		if (event.type !== 'assistant_delta' && event.type !== 'thinking_delta') {
 			return true;
 		}
-		return !event.messageId || !durable.has(event.messageId);
+		if (!event.messageId) {
+			return true;
+		}
+		const text = (event as { text?: string }).text;
+		const full = durableText.get(event.messageId);
+		// No durable text, or a delta that is not in it: replay it so the tail
+		// is not lost. Deltas already contained in the full text are duplicates.
+		return full === undefined || (typeof text === 'string' && text.length > 0 && !full.includes(text));
 	});
 }
 
@@ -539,6 +549,16 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	resumeIdRef.current = sessionId;
 	streamingRef.current = streaming;
 
+	// When a turn ends, replay any reload that was deferred while it ran. This
+	// is what fixes "switch away during a reply, come back, text is missing":
+	// the cached page predated the reply and the stream log was already cleared.
+	useEffect(() => {
+		if (!streaming && pendingReloadRef.current) {
+			pendingReloadRef.current = false;
+			reloadTranscriptRef.current('turn-ended', true);
+		}
+	}, [streaming]);
+
 	/**
 	 * A main-turn delta after `result` means text is still flushing. Keep the
 	 * composer busy and clear it once that tail stops, so it never shows "ended"
@@ -616,6 +636,7 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	 * before this, the new context only appeared after a reload or a switch.
 	 */
 	const reloadTranscriptRef = useRef<(reason: string, silent?: boolean) => void>(() => undefined);
+	const pendingReloadRef = useRef(false);
 	reloadTranscriptRef.current = (reason: string, silent = false) => {
 		const id = resumeIdRef.current;
 		if (!id) {
@@ -623,7 +644,10 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 		}
 		// A turn that is being answered writes to `items` through live events;
 		// replacing the list under them would drop whatever arrived mid-flight.
+		// Remember the request and replay it once the turn ends, so a cached
+		// page from before the turn is not left stale until a manual refresh.
 		if (streamingRef.current) {
+			pendingReloadRef.current = true;
 			return;
 		}
 		getTranscript(id)
@@ -633,8 +657,11 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 				}
 				// Deltas started arriving while the page was in flight: they are
 				// newer than the jsonl, and replacing the list under them would cut
-				// the message that is being written. Live events win.
+				// the message that is being written. Live events win — but remember
+				// to reload when the turn ends, or a stale cached page sticks until
+				// a manual refresh (the reported "missing text" symptom).
 				if (streamingRef.current) {
+					pendingReloadRef.current = true;
 					return;
 				}
 				const transcriptTexts = new Set(page.items
@@ -802,6 +829,10 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 				// replace a turn that is still streaming.
 				if (cached) {
 					window.setTimeout(() => reloadTranscriptRef.current('cache-revalidate', true), 0);
+					// The cache may have been written 300ms after `result`, before the
+					// CLI finished flushing the jsonl. A second, later read catches
+					// that case without making every switch wait on the network.
+					window.setTimeout(() => reloadTranscriptRef.current('cache-revalidate-late', true), 800);
 				}
 			})
 			.catch(error => {
@@ -2093,7 +2124,32 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 						))}
 					</div>
 				)}
-				{onOpenTaskSession && <TaskMonitor inline sessionId={sessionId} onOpenSession={onOpenTaskSession} />}
+				{onOpenTaskSession && (
+				<TaskMonitor
+					inline
+					sessionId={sessionId}
+					onOpenSession={onOpenTaskSession}
+					onLocateTask={taskId => {
+						// Task cards are anchored by their id (or the tool id that
+						// spawned them); fall back to the generated task key.
+						const anchors = [`task:${taskId}`, `tool:${taskId}`];
+						const match = tasksRef.current.find(task => task.taskId === taskId);
+						if (match?.toolUseId) {
+							anchors.unshift(`tool:${match.toolUseId}`);
+						}
+						const node = anchors
+							.map(anchor => listRef.current?.querySelector(`[data-anchor="${CSS.escape(anchor)}"]`))
+							.find((element): element is Element => element !== undefined && element !== null);
+						if (node) {
+							node.scrollIntoView({ block: 'center' });
+							node.classList.add('chat-hit');
+							window.setTimeout(() => node.classList.remove('chat-hit'), 2200);
+						} else {
+							setStatus(t('该任务卡片不在当前加载的消息中'));
+						}
+					}}
+				/>
+			)}
 			</div>
 
 			<div className="chat-toolbar">
@@ -2208,7 +2264,9 @@ function ChatItemView({ item, childrenOf, outputOf, live = false, onDismiss, anc
  * skill injects — starts folded, with its first line as the summary.
  */
 function LongUserMessage({ text }: { readonly text: string }) {
-	const preview = truncateLine(text, 180);
+	// Keep line breaks in the summary: `truncateLine` collapses all whitespace,
+	// which made a multi-line message look like one flattened paragraph.
+	const preview = text.slice(0, 180).trim() + (text.length > 180 ? '…' : '');
 	const lines = text.split('\n').length;
 	return (
 		<details className="msg-long">
