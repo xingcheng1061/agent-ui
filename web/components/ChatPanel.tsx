@@ -1327,6 +1327,9 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 
 	useEffect(() => {
 		const list = listRef.current;
+		// Follow the tail while the user has not scrolled away. Only explicit
+		// wheel/touch/key input clears the flag, so growth-driven scroll events
+		// cannot silently break auto-follow mid-stream.
 		if (list && stickToBottomRef.current) {
 			list.scrollTop = list.scrollHeight;
 		}
@@ -1818,9 +1821,26 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 			<div
 				className="chat-list"
 				ref={listRef}
+				// When the user explicitly scrolls away, stop following. A plain
+				// `onScroll` check cannot tell this apart from growth-driven
+				// scrolling, so only real input (wheel / touch / keys) opts out.
+				onWheel={event => {
+					if (event.deltaY < 0) {
+						stickToBottomRef.current = false;
+					}
+				}}
+				onTouchStart={() => { stickToBottomRef.current = false; }}
+				onKeyDown={event => {
+					if (['PageUp', 'ArrowUp', 'Home'].includes(event.key)) {
+						stickToBottomRef.current = false;
+					}
+				}}
 				onScroll={event => {
 					const node = event.currentTarget;
-					stickToBottomRef.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48;
+					// Scrolling back to the bottom re-enables following.
+					if (node.scrollHeight - node.scrollTop - node.clientHeight < 48) {
+						stickToBottomRef.current = true;
+					}
 				}}
 			>
 				{items.length === 0 && (
@@ -2315,7 +2335,10 @@ function BashCard({ item }: { readonly item: Extract<Item, { kind: 'tool' }> }) 
 	const command = typeof record['command'] === 'string' ? record['command'] : '';
 	const description = typeof record['description'] === 'string' ? record['description'] : undefined;
 	const state = item.result?.isError ? 'failed' : item.result ? 'done' : 'running';
-	const [open, setOpen] = useState(false);
+	// A shell call with no answer yet (or one that failed) is the thing worth
+	// reading right now: expand it so the command and its error are visible
+	// without a click. Completed commands stay compact like before.
+	const [open, setOpen] = useState(state !== 'done');
 	const [copied, setCopied] = useState(false);
 
 	const copy = () => {
@@ -2340,7 +2363,9 @@ function BashCard({ item }: { readonly item: Extract<Item, { kind: 'tool' }> }) 
 			>
 				<span className={`bash-arrow${open ? ' open' : ''}`} />
 				<span className="bash-glyph">❯</span>
-				<span className="bash-command">{command || t('(没有命令内容)')}</span>
+				{/* The human description is the readable summary; a long shell
+				    command truncated to one line looked like escaped JSON. */}
+				<span className="bash-command">{description ?? command ?? t('(没有命令内容)')}</span>
 				<span className={`bash-status ${state}`}>
 					{state === 'running' ? t('运行中') : state === 'failed' ? t('失败') : t('完成')}
 				</span>
@@ -2937,7 +2962,9 @@ function PlanCard({ item }: { readonly item: ToolItem }) {
 	const plan = typeof record['plan'] === 'string' ? record['plan'] as string : '';
 	const result = item.result;
 	const state = result?.isError ? 'failed' : result ? 'done' : 'running';
-	const [open, setOpen] = useState(false);
+	// The plan is the whole point of this card — show it directly instead of
+	// making the user expand a card that only says "提交计划 / N 行".
+	const [open, setOpen] = useState(true);
 	// `ExitPlanMode` answers with the approval or the rejection, which is the
 	// only part of the card the user can act on — and it used to be dropped.
 	// `EnterPlanMode` carries no arguments at all, so printing its input only
