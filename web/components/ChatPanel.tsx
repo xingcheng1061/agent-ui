@@ -11,6 +11,7 @@ import { TaskMonitor } from './TaskMonitor';
 import { readCachedTranscript, writeCachedTranscript } from './sessionCache';
 import { addSentMessage, confirmSentMessages, getStream, pruneStreams } from './sessionStore';
 import { speechSupported, startDictation, type SpeechFailure } from '../speechRecognition';
+import { DICTATION_LIMITS, readDictationLimit, writeDictationLimit, type DictationLimit } from '../dictationPrefs';
 import { Markdown } from './Markdown';
 import { Splitter, clamp, usePersistedSize } from './Splitter';
 
@@ -353,7 +354,10 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 
 	/** Dictation inserts final utterances at the caret, like typing. */
 	const [listening, setListening] = useState(false);
+	const [dictationLimit, setDictationLimit] = useState<DictationLimit>(readDictationLimit);
+	const [dictationLeft, setDictationLeft] = useState(0);
 	const stopDictationRef = useRef<(() => void) | undefined>(undefined);
+	const dictationTimersRef = useRef<{ stop?: number; tick?: number }>({});
 
 	const dictationFailureText = (failure: SpeechFailure): string => {
 		switch (failure.kind) {
@@ -370,10 +374,22 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 		}
 	};
 
+	const clearDictationTimers = () => {
+		window.clearTimeout(dictationTimersRef.current.stop);
+		window.clearInterval(dictationTimersRef.current.tick);
+		dictationTimersRef.current = {};
+	};
+
 	const stopDictation = () => {
+		clearDictationTimers();
 		stopDictationRef.current?.();
 		stopDictationRef.current = undefined;
 		setListening(false);
+	};
+
+	const changeDictationLimit = (value: DictationLimit) => {
+		setDictationLimit(value);
+		writeDictationLimit(value);
 	};
 
 	const toggleDictation = () => {
@@ -382,6 +398,16 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 			return;
 		}
 		setListening(true);
+		setDictationLeft(dictationLimit);
+		// Click to start, auto-stop at the configured limit. No held key, no
+		// second click needed; the countdown also shows how long is left.
+		dictationTimersRef.current.tick = window.setInterval(() => {
+			setDictationLeft(left => Math.max(0, left - 1));
+		}, 1000);
+		dictationTimersRef.current.stop = window.setTimeout(() => {
+			stopDictation();
+			setStatus(t('已录制 {count} 秒，自动停止', { count: dictationLimit }));
+		}, dictationLimit * 1000);
 		stopDictationRef.current = startDictation({
 			onFinal: text => {
 				// Read the caret live: an async recognition result may arrive after
@@ -406,6 +432,7 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 				});
 			},
 			onEnd: () => {
+				clearDictationTimers();
 				stopDictationRef.current = undefined;
 				setListening(false);
 			},
@@ -414,7 +441,11 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	};
 
 	// Stop the microphone when this panel goes away (session switch, unmount).
-	useEffect(() => () => stopDictationRef.current?.(), []);
+	useEffect(() => () => {
+		window.clearTimeout(dictationTimersRef.current.stop);
+		window.clearInterval(dictationTimersRef.current.tick);
+		stopDictationRef.current?.();
+	}, []);
 
 	const [connection, setConnection] = useState<'connecting' | 'open' | 'closed'>('connecting');
 	const [meta, setMeta] = useState<{
@@ -1991,16 +2022,31 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 						</button>
 					)}
 					{speechSupported() && (
-						<button
-							type="button"
-							className={`chip mic${listening ? ' active' : ''}`}
-							title={listening ? t('停止语音输入') : t('语音输入（点击开始，识别结果插入光标处）')}
-							aria-pressed={listening}
-							onMouseDown={event => event.preventDefault()}
-							onClick={toggleDictation}
-						>
-							{listening ? t('● 停止') : t('🎤 语音')}
-						</button>
+						<>
+							<select
+								className="selector mic-limit"
+								value={dictationLimit}
+								title={t('语音输入最长时长')}
+								disabled={listening}
+								onChange={event => changeDictationLimit(Number(event.target.value) as DictationLimit)}
+							>
+								{DICTATION_LIMITS.map(seconds => (
+									<option key={seconds} value={seconds}>{t('{count} 秒', { count: seconds })}</option>
+								))}
+							</select>
+							<button
+								type="button"
+								className={`chip mic${listening ? ' active' : ''}`}
+								title={listening
+									? t('正在录音，{count} 秒后自动停止；点击可提前停止', { count: dictationLeft })
+									: t('语音输入（点击开始，{count} 秒后自动停止）', { count: dictationLimit })}
+								aria-pressed={listening}
+								onMouseDown={event => event.preventDefault()}
+								onClick={toggleDictation}
+							>
+								{listening ? t('● {count}s', { count: dictationLeft }) : t('🎤 语音')}
+							</button>
+						</>
 					)}
 					<button
 						type="button"
