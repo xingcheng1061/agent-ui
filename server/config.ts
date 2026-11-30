@@ -12,6 +12,16 @@ export const PORT = Number(process.env.AGENT_UI_PORT ?? 4711);
 /** Optional shared secret. When set, every API request and WS handshake must present `?token=`. */
 export const ACCESS_TOKEN = process.env.AGENT_UI_TOKEN ?? '';
 
+/** Maximum seconds a single dictation may run; set via AGENT_UI_DICTATION_MAX_SECONDS. */
+export const DICTATION_MAX_SECONDS = dictationLimit();
+
+function dictationLimit(): number {
+	const configured = Number(process.env['AGENT_UI_DICTATION_MAX_SECONDS'] ?? '');
+	return Number.isFinite(configured) && configured > 0
+		? Math.round(Math.min(Math.max(configured, 5), 600))
+		: 30;
+}
+
 const DEFAULT_MAX_FILE_MB = 8;
 
 /**

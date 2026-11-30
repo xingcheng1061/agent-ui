@@ -125,6 +125,7 @@ agent-ui -v                              # 版本
 | `AGENT_UI_MODELS_TOKEN` | 空 | 上面那个地址需要的 Bearer token |
 | `AGENT_UI_MODELS_TIMEOUT_MS` | `3000` | 启动时发现模型的整体超时 |
 | `AGENT_UI_REAP_MS` | `3600000` | 会话断开且空闲多久后回收 CLI 进程 |
+| `AGENT_UI_DICTATION_MAX_SECONDS` | `30` | 单次语音输入最长秒数（5–600），到时自动停止 |
 | `AGENT_UI_DEBUG` | 空 | `=1` 打开服务端事件日志（排查卡住/中断必开） |
 | `AGENT_UI_ADMIN_USER` + `AGENT_UI_ADMIN_PASSWORD` | 空 | 启动时创建（或重置密码）管理员账号，用于无界面部署 |
 

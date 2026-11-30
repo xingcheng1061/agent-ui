@@ -1806,13 +1806,6 @@ button {
 	color: var(--accent);
 }
 
-.selector.mic-limit {
-	flex: none;
-	width: auto;
-	padding: 2px 4px;
-	font-size: 11px;
-}
-
 .chip.mic.active {
 	animation: mic-pulse 1.4s ease-in-out infinite;
 }

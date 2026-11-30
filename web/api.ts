@@ -94,6 +94,20 @@ function withToken(url: string): string {
 	return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(TOKEN)}`;
 }
 
+/** Public server metadata; no auth needed (answered before the API guard). */
+export interface AppMeta {
+	readonly root: string;
+	readonly name: string;
+	readonly platform: string;
+	readonly authRequired: boolean;
+	/** Max seconds for one dictation, configured on the server. */
+	readonly dictationMaxSeconds: number;
+}
+
+export async function fetchMeta(): Promise<AppMeta> {
+	return requestJson<AppMeta>('/api/meta');
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 	/**
 	 * A string body with no content type goes out as `text/plain`, which

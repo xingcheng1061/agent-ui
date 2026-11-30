@@ -12,6 +12,7 @@ import { createAgentRuntime, disposeAgentRuntime } from './agent/runtime.js';
 import {
 	ACCESS_TOKEN,
 	DEBUG,
+	DICTATION_MAX_SECONDS,
 	HOST,
 	INTERNAL_TOKEN,
 	MAX_FILE_SIZE,
@@ -250,6 +251,7 @@ app.get('/api/meta', async (_req, res) => {
 		name: path.basename(PROJECT_ROOT),
 		platform: process.platform,
 		authRequired: ACCESS_TOKEN !== '' || userCount() > 0,
+		dictationMaxSeconds: DICTATION_MAX_SECONDS,
 	});
 });
 
