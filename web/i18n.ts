@@ -313,6 +313,7 @@ const EN: Readonly<Record<string, string>> = {
 	'关闭这条提示': 'Dismiss this notice',
 	'加载更早的消息': 'Load earlier messages',
 	'加载中…': 'Loading…',
+	'回到最新消息': 'Jump to latest',
 
 	// ---- chat: composer
 	'描述任务；Enter 发送 / Shift+Enter 换行；/ 调命令，@ 引用文件': 'Describe a task; Enter to send / Shift+Enter for a newline; / for commands, @ to reference files',

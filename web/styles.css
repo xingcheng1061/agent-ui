@@ -1672,6 +1672,29 @@ button {
 	flex: 1;
 }
 
+/* Floats above the transcript while the reader is scrolling through history. */
+.chat-jump-latest {
+	position: absolute;
+	bottom: 12px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 4;
+	padding: 6px 14px;
+	border: 1px solid var(--border);
+	border-radius: 999px;
+	background: var(--bg-elevated);
+	color: var(--fg);
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+	box-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
+}
+
+.chat-jump-latest:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+}
+
 .chat-header {
 	display: flex;
 	align-items: center;
@@ -1820,6 +1843,13 @@ button {
 	cursor: default;
 }
 
+.chat-list-wrap {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	display: flex;
+}
+
 .chat-list {
 	flex: 1;
 	min-height: 0;
@@ -1860,13 +1890,23 @@ button {
 	max-width: 100%;
 }
 
+/* Task-location flash: fades after a moment. */
 .chat-anchor.chat-hit {
 	animation: chat-hit-flash 2.2s ease-out;
 }
 
 @keyframes chat-hit-flash {
-	0%, 35% { background: var(--accent-bg, rgba(255, 200, 0, 0.22)); }
+	0%, 35% { background: var(--accent-bg, rgba(255, 200, 0, 0.28)); }
 	100% { background: transparent; }
+}
+
+/* Search hit: stays highlighted until the find box closes or the query changes. */
+.chat-anchor.find-hit {
+	border-radius: 6px;
+	background: var(--accent-bg, rgba(255, 200, 0, 0.24));
+	outline: 2px solid var(--accent, #e0b400);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 4px var(--accent-bg, rgba(255, 200, 0, 0.16));
 }
 
 .chat-empty {

@@ -1,6 +1,5 @@
 import type { AgentClientCommand, AgentServerEvent, QueuedMessage } from '../agentTypes';
 import { agentUrl, getTranscript, reportClientLog } from '../api';
-import { writeCachedTranscript } from './sessionCache';
 import {
 	appendStreamEvent,
 	clearStreamEvents,
@@ -119,6 +118,13 @@ class AgentConnection implements AgentConnectionHandle {
 			window.clearTimeout(this._idleTimer);
 			this._idleTimer = undefined;
 		}
+		// A connection can be in the pool with a dead socket: it dropped while
+		// nobody watched it, so `_scheduleRetry` declined to reconnect, and the
+		// idle timer that would have disposed it was just cancelled above.
+		// Borrowing it must bring it back — otherwise the server never receives
+		// an `attach` and never replays a pending permission request, so the
+		// approval card only appears after a full page reload rebuilds the pool.
+		this._ensureConnected();
 		return this;
 	}
 
@@ -256,6 +262,14 @@ class AgentConnection implements AgentConnectionHandle {
 		});
 	}
 
+	/** Reconnects a dead socket; a live or connecting one is left alone. */
+	private _ensureConnected(): void {
+		if (this._closed || this._socket || this._retryTimer) {
+			return;
+		}
+		this._connect();
+	}
+
 	private _scheduleRetry(): void {
 		if (this._closed || this._retryTimer) {
 			return;
@@ -313,20 +327,13 @@ class AgentConnection implements AgentConnectionHandle {
 			return;
 		}
 		if (event.type === 'result' || event.type === 'exit') {
-			// Do not drop the stream yet. The jsonl is supposed to own the turn
-			// from here, but the CLI can flush its final record slightly after
-			// `result`; clearing first leaves a window where neither the stream
-			// nor the cached page has the tail. Keep the events until a fresh
-			// transcript read has refreshed the cache, then retire the log.
+			// Do not drop the stream yet. The CLI can flush its final record
+			// slightly after `result`; retire the log only once a transcript read
+			// confirms the tail is durable, or a later switch would lose it.
 			if (sessionId) {
 				window.setTimeout(() => {
 					void getTranscript(sessionId)
-						.then(page => {
-							writeCachedTranscript(sessionId, page);
-							// The cache now holds the finished turn; replaying the
-							// stream would duplicate it, so it is safe to clear.
-							clearStreamEvents(sessionId);
-						})
+						.then(() => clearStreamEvents(sessionId))
 						.catch(() => {
 							// Read failed: keep the stream so the tail is still
 							// replayable if this conversation is reopened.

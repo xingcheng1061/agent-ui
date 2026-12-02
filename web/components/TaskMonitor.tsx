@@ -15,7 +15,7 @@ interface TaskMonitorProps {
 	/** When set, only this conversation's tasks are shown (no cross-session bleed). */
 	readonly sessionId?: string;
 	/** Scrolls to the task's card in the current transcript. */
-	readonly onLocateTask?: (taskId: string) => void;
+	readonly onLocateTask?: (taskId: string, toolUseId?: string) => void;
 }
 
 function elapsed(since: number): string {
@@ -135,7 +135,7 @@ export function TaskMonitor({ onOpenSession, inline = false, sessionId, onLocate
 										className="chip"
 										title={onLocateTask ? t('在当前会话中定位到该任务卡片') : t('打开所属会话')}
 										onClick={() => onLocateTask
-											? onLocateTask(task.taskId)
+											? onLocateTask(task.taskId, task.toolUseId)
 											: onOpenSession(task.sessionId)}
 									>
 										{t('定位')}

@@ -312,6 +312,8 @@ export interface TranscriptPage {
 	readonly hasMore: boolean;
 	/** Index of `items[0]` in the whole transcript: what `before` wants next. */
 	readonly start?: number;
+	/** Index of the first item after the newest compaction in the full transcript. */
+	readonly compactedAt?: number;
 }
 
 /**
@@ -327,7 +329,7 @@ export async function getTranscript(
 ): Promise<TranscriptPage> {
 	const query = options.before === undefined ? '' : `?before=${options.before}`;
 	const result = await requestJson<TranscriptPage>(`/api/sessions/${encodeURIComponent(sessionId)}${query}`);
-	return { items: result.items, hasMore: result.hasMore === true, start: result.start };
+	return { items: result.items, hasMore: result.hasMore === true, start: result.start, compactedAt: result.compactedAt };
 }
 
 /** An empty title restores the generated one. */

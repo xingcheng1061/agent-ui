@@ -7,9 +7,10 @@
  * is what "the background keeps writing, the foreground reads that copy" means
  * in practice: there is no second source to reconcile.
  *
- * Deliberately memory-only. A finished turn is durable in the CLI's jsonl; a
- * socket that dropped asks the server for the events it missed (`lastSeq`) and
- * those events land here the same way.
+ * A finished turn is durable in the CLI's jsonl. A socket that dropped asks the
+ * server for the events it missed (`lastSeq`) and those events land here the
+ * same way. Slots are mirrored to IndexedDB only so a reload can pick up a turn
+ * that is still running.
  */
 import type { AgentServerEvent, QueuedMessage } from '../agentTypes';
 import { readCachedStreams, writeCachedStream } from './sessionCache';
@@ -142,6 +143,20 @@ export function confirmSentMessages(sessionId: string | undefined, transcriptTex
 		return;
 	}
 	stream.sent = stream.sent.filter(text => !transcriptTexts.has(text));
+	stream.updatedAt = Date.now();
+	persist(sessionId, stream);
+}
+
+/** Drops the local mirror of sent texts summarised away by `/compact`. */
+export function clearSentMessages(sessionId: string | undefined): void {
+	if (!sessionId) {
+		return;
+	}
+	const stream = streams.get(sessionId);
+	if (!stream || stream.sent.length === 0) {
+		return;
+	}
+	stream.sent = [];
 	stream.updatedAt = Date.now();
 	persist(sessionId, stream);
 }

@@ -374,6 +374,8 @@ export interface TranscriptPage {
 	 * count its way to this number.
 	 */
 	readonly start: number;
+	/** Index of the first item after the newest compaction in the full transcript. */
+	readonly compactedAt?: number;
 }
 
 /** Rough wire size of one item, which is what the page budget is about. */
@@ -415,7 +417,14 @@ export async function readTranscriptById(
 		// the compaction just happened, and there is nothing after it to show.
 		start = Math.min(transcript.compactedAt, end);
 	}
-	return { items: all.slice(start, end), hasMore: start > 0, start };
+	return {
+		items: all.slice(start, end),
+		hasMore: start > 0,
+		start,
+		...(page.before === undefined && transcript.compactedAt !== undefined
+			? { compactedAt: transcript.compactedAt }
+			: {}),
+	};
 }
 
 /** Renames a session; an empty title restores the generated one. */

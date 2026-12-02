@@ -36,6 +36,7 @@ export function ChatFind({ sessionId, onJump }: ChatFindProps) {
 	// Close when the conversation changes; a search bound to the old session is
 	// meaningless in the new one.
 	useEffect(() => {
+		window.dispatchEvent(new CustomEvent('agentui:clear-find-highlight'));
 		setOpen(false);
 		setMatches([]);
 		setQuery('');
@@ -43,6 +44,10 @@ export function ChatFind({ sessionId, onJump }: ChatFindProps) {
 	}, [sessionId]);
 
 	useEffect(() => {
+		// Any change to the query or the find box invalidates the previous hit:
+		// clear its highlight until the user steps to a new one. Closing the box
+		// or emptying the query clears it for good.
+		window.dispatchEvent(new CustomEvent('agentui:clear-find-highlight'));
 		const term = query.trim();
 		if (!open || term === '' || sessionId === undefined) {
 			setMatches([]);

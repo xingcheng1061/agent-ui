@@ -8,8 +8,7 @@ import { ChatFind } from './ChatFind';
 import { CodeHighlight, guessLanguage } from './CodeHighlight';
 import { draftKey, readDraft, writeDraft } from './composerDrafts';
 import { TaskMonitor } from './TaskMonitor';
-import { readCachedTranscript, writeCachedTranscript } from './sessionCache';
-import { addSentMessage, confirmSentMessages, getStream, pruneStreams } from './sessionStore';
+import { addSentMessage, clearSentMessages, confirmSentMessages, getStream, pruneStreams } from './sessionStore';
 import { speechSupported, startDictation, type SpeechFailure } from '../speechRecognition';
 import { Markdown } from './Markdown';
 import { Splitter, clamp, usePersistedSize } from './Splitter';
@@ -212,6 +211,15 @@ const TASK_TOOLS: ReadonlySet<string> = new Set(['TodoWrite', 'TaskCreate', 'Tas
 /** Plan mode carries a markdown plan, which reads badly as escaped JSON. */
 const PLAN_TOOLS: ReadonlySet<string> = new Set(['ExitPlanMode', 'EnterPlanMode']);
 
+/** The `plan` field of a plan-mode tool input, when it carries one. */
+function planOf(input: unknown): string | undefined {
+	if (typeof input !== 'object' || input === null) {
+		return undefined;
+	}
+	const plan = (input as { plan?: unknown }).plan;
+	return typeof plan === 'string' ? plan : undefined;
+}
+
 /**
  * Network tools. `WebSearch` answers with a hit list and `WebFetch` with the
  * page as markdown, neither of which survives a `<pre>` of the raw result.
@@ -240,6 +248,17 @@ interface MenuEntry {
 let counter = 0;
 const nextId = () => `m${++counter}`;
 const taskKey = (taskId: string) => `task:${taskId}`;
+
+/** Ancestors of `node` up to but excluding `stop`, nearest first. */
+function ancestorsOf(node: Element, stop: Element | null): Element[] {
+	const result: Element[] = [];
+	let current = node.parentElement;
+	while (current && current !== stop) {
+		result.push(current);
+		current = current.parentElement;
+	}
+	return result;
+}
 
 function toChatItems(items: readonly TranscriptItem[], start = 0): Item[] {
 	const result: Item[] = [];
@@ -329,6 +348,10 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	/** Free-form reply, which the CLI accepts instead of a structured option. */
 	const [freeform, setFreeform] = useState('');
 	const questions = questionsOf(permission);
+	// A plan approval shows the same markdown as the tool card. Without it the
+	// permission card printed the plan as escaped JSON, so the user saw the
+	// plan rendered once in the transcript and then a raw, unreadable copy pop up.
+	const approvalPlan = PLAN_TOOLS.has(permission?.toolName ?? '') ? planOf(permission?.input) : undefined;
 
 	// A new request means new questions: drop the previous picks.
 	useEffect(() => {
@@ -505,6 +528,8 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	const streamRef = useRef(new Map<string, { assistant?: string; thinking?: string }>());
 	const listRef = useRef<HTMLDivElement | null>(null);
 	const stickToBottomRef = useRef(true);
+	/** Whether the view is far enough above the newest message to offer a jump. */
+	const [awayFromLatest, setAwayFromLatest] = useState(false);
 	/** Timestamp of the last server event; used to spot a silent stall. */
 	const lastEventRef = useRef(Date.now());
 	const [stalled, setStalled] = useState(false);
@@ -549,9 +574,8 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	resumeIdRef.current = sessionId;
 	streamingRef.current = streaming;
 
-	// When a turn ends, replay any reload that was deferred while it ran. This
-	// is what fixes "switch away during a reply, come back, text is missing":
-	// the cached page predated the reply and the stream log was already cleared.
+	// When a turn ends, replay any reload deferred while it ran: a jsonl read
+	// during a reply can predate the reply, which the CLI flushes shortly after.
 	useEffect(() => {
 		if (!streaming && pendingReloadRef.current) {
 			pendingReloadRef.current = false;
@@ -610,6 +634,8 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 		tasksRef.current = [];
 		streamRef.current.clear();
 		autoAllowRef.current.clear();
+		stickToBottomRef.current = true;
+		setAwayFromLatest(false);
 		setItems([]);
 		setTasks([]);
 		setOutputs({});
@@ -667,6 +693,12 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 				const transcriptTexts = new Set(page.items
 					.filter(item => item.kind === 'user')
 					.map(item => item.text ?? ''));
+				// After compaction the page starts past a summary; messages in
+				// `sent` from before it are gone from the model's context and
+				// must not be re-appended below the summary on every reload.
+				if (page.compactedAt !== undefined) {
+					clearSentMessages(id);
+				}
 				confirmSentMessages(id, transcriptTexts);
 				const restored = getStream(id)?.sent ?? [];
 				setItems([
@@ -677,7 +709,6 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 				]);
 				setHasMore(page.hasMore);
 				oldestRef.current = page.start ?? 0;
-				void writeCachedTranscript(id, page);
 				reportClientLog({ event: 'transcript-reload', session: id, items: page.items.length, reason });
 			})
 			.catch(error => {
@@ -706,26 +737,12 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 		}
 	};
 
-	/**
-	 * Reads the cache on in-app switches; a full page reload deliberately misses
-	 * once (see `freshBoot`) and re-reads the jsonl. A cache hit still revalidates
-	 * in the background so a turn finished elsewhere shows up eventually.
-	 */
-	const loadPage = async (id: string): Promise<{ readonly page: TranscriptPage; readonly cached: boolean }> => {
-		const cached = await readCachedTranscript(id);
-		if (cached) {
-			return { page: cached, cached: true };
-		}
-		const page = await getTranscript(id);
-		void writeCachedTranscript(id, page);
-		return { page, cached: false };
-	};
+	/** The jsonl is the single source of truth; every switch reads it fresh. */
+	const loadPage = (id: string): Promise<TranscriptPage> => getTranscript(id);
 
-	// Load history when a different session is selected.
-	//
-	// The browser cache is the fast path; the jsonl is authoritative. The
-	// session's stream log — written by the pooled socket even while this panel
-	// was showing another conversation — is replayed on top of either source.
+	// Load history when a different session is selected. The jsonl is the only
+	// source of truth; the stream log — written by the pooled socket even while
+	// this panel was showing another conversation — is replayed on top of it.
 	useEffect(() => {
 		if (!sessionId) {
 			if (loadedIdRef.current !== undefined) {
@@ -747,7 +764,7 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 		replayBuffer.current = [];
 		pruneStreams();
 		loadPage(sessionId)
-			.then(({ page, cached }) => {
+			.then(page => {
 				if (loadedIdRef.current !== sessionId) {
 					return;
 				}
@@ -755,6 +772,9 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 				const transcriptTexts = new Set(transcript
 					.filter(item => item.kind === 'user')
 					.map(item => item.text ?? ''));
+				if (page.compactedAt !== undefined) {
+					clearSentMessages(sessionId);
+				}
 				confirmSentMessages(sessionId, transcriptTexts);
 				const restoredSent = getStream(sessionId)?.sent ?? [];
 				setItems([
@@ -824,16 +844,6 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 						setStreaming(true);
 					}
 				}
-				// A cached page can miss a turn that finished elsewhere. Revalidate
-				// from the jsonl in the background; the reload helper refuses to
-				// replace a turn that is still streaming.
-				if (cached) {
-					window.setTimeout(() => reloadTranscriptRef.current('cache-revalidate', true), 0);
-					// The cache may have been written 300ms after `result`, before the
-					// CLI finished flushing the jsonl. A second, later read catches
-					// that case without making every switch wait on the network.
-					window.setTimeout(() => reloadTranscriptRef.current('cache-revalidate-late', true), 800);
-				}
 			})
 			.catch(error => {
 				reportClientLog({ event: 'transcript-error', session: sessionId, message: String(error) });
@@ -876,6 +886,17 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	// API and transcript paging share one coordinate: the parsed item index.
 	// Load older pages until that index is on screen, then scroll + flash it.
 	const handledFocusRef = useRef(0);
+	/** The card highlighted by the current search hit, kept until the find closes. */
+	const findHitRef = useRef<Element | undefined>(undefined);
+	const clearFindHighlight = () => {
+		findHitRef.current?.classList.remove('find-hit');
+		findHitRef.current = undefined;
+	};
+	useEffect(() => {
+		const onClear = () => clearFindHighlight();
+		window.addEventListener('agentui:clear-find-highlight', onClear);
+		return () => window.removeEventListener('agentui:clear-find-highlight', onClear);
+	}, []);
 	useEffect(() => {
 		if (!focusMatch || handledFocusRef.current === focusMatch.token) {
 			return;
@@ -899,9 +920,20 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 			if (!node) {
 				return false;
 			}
+			// The hit can sit inside a collapsed tool card or a folded long
+			// message. Open the node's own fold plus every collapsed ancestor,
+			// so scrolling lands on visible text rather than a closed `<details>`.
+			for (const details of [node, ...ancestorsOf(node, listRef.current)]) {
+				for (const element of [details, ...details.querySelectorAll('details')]) {
+					if (element instanceof HTMLDetailsElement && !element.open) {
+						element.open = true;
+					}
+				}
+			}
 			node.scrollIntoView({ block: 'center' });
-			node.classList.add('chat-hit');
-			window.setTimeout(() => node.classList.remove('chat-hit'), 2200);
+			clearFindHighlight();
+			node.classList.add('find-hit');
+			findHitRef.current = node;
 			return true;
 		};
 		const step = () => {
@@ -1041,6 +1073,10 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 				case 'status':
 					setStatus(t(STATUS_LABEL[event.status] ?? event.status));
 					if (event.status === 'compacted') {
+						// Everything in the local sent mirror predates the summary.
+						// Keep it and the reload will print those bubbles again,
+						// below the compaction where they no longer belong.
+						clearSentMessages(resumeIdRef.current);
 						// The summary is a jsonl record, not a stream event: re-read the
 						// history, after giving the CLI a moment to flush it.
 						window.setTimeout(() => reloadTranscriptRef.current('compacted'), 400);
@@ -1334,6 +1370,17 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 			list.scrollTop = list.scrollHeight;
 		}
 	}, [items, permission]);
+
+	/** Scrolls back to the newest message and resumes following the tail. */
+	const jumpToLatest = () => {
+		const list = listRef.current;
+		if (!list) {
+			return;
+		}
+		list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+		stickToBottomRef.current = true;
+		setAwayFromLatest(false);
+	};
 
 	// Diagnostics: what the transcript actually rendered as text. A blank or
 	// "two thin lines" panel cannot be told apart from empty data by the DOM
@@ -1818,6 +1865,7 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 
 
 
+			<div className="chat-list-wrap">
 			<div
 				className="chat-list"
 				ref={listRef}
@@ -1837,10 +1885,14 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 				}}
 				onScroll={event => {
 					const node = event.currentTarget;
+					const distance = node.scrollHeight - node.scrollTop - node.clientHeight;
 					// Scrolling back to the bottom re-enables following.
-					if (node.scrollHeight - node.scrollTop - node.clientHeight < 48) {
+					if (distance < 48) {
 						stickToBottomRef.current = true;
 					}
+					// Show the jump only after a real scroll away, well past the
+					// 48px follow threshold, so it never flickers mid-stream.
+					setAwayFromLatest(distance > 240);
 				}}
 			>
 				{items.length === 0 && (
@@ -1873,6 +1925,12 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 						/>
 					))}
 				</OpenPathContext.Provider>
+			</div>
+			{awayFromLatest && (
+				<button type="button" className="chat-jump-latest" onClick={jumpToLatest} title={t('回到最新消息')}>
+					{t('回到最新消息')} <span aria-hidden="true">↓</span>
+				</button>
+			)}
 			</div>
 
 			{permission && (questions.length > 0
@@ -1940,7 +1998,9 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 							<span className="permission-title">{t('需要审批：{tool}', { tool: permission.toolName })}</span>
 							<span className="permission-hint">{t('agent 正在等待你的决定')}</span>
 						</div>
-						<pre className="permission-input">{formatJson(permission.input)}</pre>
+						{approvalPlan !== undefined
+							? <div className="plan-body"><Markdown text={approvalPlan} /></div>
+							: <pre className="permission-input">{formatJson(permission.input)}</pre>}
 						<div className="permission-actions">
 							<button type="button" className="primary" onClick={() => answerPermission('allow')}>{t('允许')}</button>
 							<button type="button" className="chip" onClick={() => answerPermission('allow', true)}>{t('本会话总是允许 {tool}', { tool: permission.toolName })}</button>
@@ -2136,14 +2196,25 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 					inline
 					sessionId={sessionId}
 					onOpenSession={onOpenTaskSession}
-					onLocateTask={taskId => {
-						// Task cards are anchored by their id (or the tool id that
-						// spawned them); fall back to the generated task key.
-						const anchors = [`task:${taskId}`, `tool:${taskId}`];
+					onLocateTask={(taskId, toolUseId) => {
+						// A card's DOM anchor is derived from the rendered item, not
+						// from the bare task id: a transcript card uses `idx:N`, a live
+						// one `tool:<item.id>`. Match the task to its item first, then
+						// compute the same anchor the renderer did — otherwise the card
+						// is plainly on screen yet the lookup reports it missing.
 						const match = tasksRef.current.find(task => task.taskId === taskId);
-						if (match?.toolUseId) {
-							anchors.unshift(`tool:${match.toolUseId}`);
-						}
+						const spawnId = toolUseId ?? match?.toolUseId;
+						const card = items.find(item => item.kind === 'tool' && (
+							item.task?.taskId === taskId
+							|| item.id === taskKey(taskId)
+							|| (spawnId !== undefined && item.id === spawnId)
+						));
+						const anchors = [
+							...(card ? [card.idx !== undefined ? `idx:${card.idx}` : `tool:${card.id}`] : []),
+							...(spawnId ? [`tool:${spawnId}`] : []),
+							taskKey(taskId),
+							`tool:${taskId}`,
+						];
 						const node = anchors
 							.map(anchor => listRef.current?.querySelector(`[data-anchor="${CSS.escape(anchor)}"]`))
 							.find((element): element is Element => element !== undefined && element !== null);
@@ -2959,7 +3030,7 @@ function TaskToolCard({ item }: { readonly item: ToolItem }) {
 /** EnterPlanMode / ExitPlanMode: the plan is markdown, not escaped JSON. */
 function PlanCard({ item }: { readonly item: ToolItem }) {
 	const record = (item.input ?? {}) as Record<string, unknown>;
-	const plan = typeof record['plan'] === 'string' ? record['plan'] as string : '';
+	const plan = planOf(item.input) ?? '';
 	const result = item.result;
 	const state = result?.isError ? 'failed' : result ? 'done' : 'running';
 	// The plan is the whole point of this card — show it directly instead of
