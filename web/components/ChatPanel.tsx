@@ -2406,10 +2406,7 @@ function BashCard({ item }: { readonly item: Extract<Item, { kind: 'tool' }> }) 
 	const command = typeof record['command'] === 'string' ? record['command'] : '';
 	const description = typeof record['description'] === 'string' ? record['description'] : undefined;
 	const state = item.result?.isError ? 'failed' : item.result ? 'done' : 'running';
-	// A shell call with no answer yet (or one that failed) is the thing worth
-	// reading right now: expand it so the command and its error are visible
-	// without a click. Completed commands stay compact like before.
-	const [open, setOpen] = useState(state !== 'done');
+	const [open, setOpen] = useState(false);
 	const [copied, setCopied] = useState(false);
 
 	const copy = () => {
@@ -3084,32 +3081,16 @@ function ToolCard({ item, childrenOf, outputOf }: {
 	// A subagent's result *is* its final message, which its own transcript replays
 	// as the last step. Showing both printed the same report twice.
 	const answer = item.result && !isRepeatedAnswer(item.result.content, children) ? item.result : undefined;
-	/**
-	 * A subagent card is the only place its steps exist, so fold it and the whole
-	 * execution becomes invisible — which is exactly what a reload looked like.
-	 * Plain tool calls still start closed; their one line already says it all.
-	 */
-	const [open, setOpen] = useState(nested || Boolean(task));
-	const userToggled = useRef(false);
-
-	useEffect(() => {
-		if ((nested || task) && !userToggled.current) {
-			setOpen(true);
-		}
-	}, [nested, task]);
+	// Subagent cards start folded like every other tool: the header already
+	// shows the agent type, status and step count, so the work stays one click
+	// away instead of burying the conversation under a running agent's output.
+	const [open, setOpen] = useState(false);
 
 	return (
 		<details
 			className={`tool-card ${state}`}
 			open={open}
-			onToggle={event => {
-				const next = event.currentTarget.open;
-				if (next === open) {
-					return;
-				}
-				userToggled.current = true;
-				setOpen(next);
-			}}
+			onToggle={event => setOpen(event.currentTarget.open)}
 		>
 			<summary className="tool-head">
 				<span className={`tool-dot ${state}`} />

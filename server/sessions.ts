@@ -16,7 +16,12 @@ export interface TranscriptTask {
 }
 
 /** Normalized view of a transcript, shaped like what the chat panel renders. */
-export type TranscriptItem =
+/** ISO time of a record, carried on every item so subagents can be placed by time. */
+interface Timed {
+	readonly at?: string;
+}
+
+export type TranscriptItem = Timed & (
 	/**
 	 * `queued` marks a message the CLI absorbed into a turn that was already
 	 * running: it is in the transcript as a `queued_command` attachment rather
@@ -40,7 +45,7 @@ export type TranscriptItem =
 		/** Set on a subagent's own steps: the tool call that spawned it. */
 		readonly parentToolUseId?: string;
 		readonly task?: TranscriptTask;
-	};
+		});
 
 export interface SessionEntry {
 	readonly id: string;
@@ -71,6 +76,8 @@ interface ContentBlock {
 
 interface TranscriptLine {
 	readonly type?: string;
+	/** CLI writes an ISO timestamp on every record; used to place subagents. */
+	readonly timestamp?: string;
 	readonly message?: { readonly id?: string; readonly content?: string | readonly ContentBlock[] };
 	/**
 	 * Content the CLI stores outside the message stream. A message that arrived
@@ -103,6 +110,8 @@ interface ParsedTranscript {
 }
 
 const MAX_ITEMS = 4000;
+/** A subagent log untouched this long is a leftover, not a live agent. */
+const ACTIVE_SUBAGENT_MS = 60_000;
 /** Bytes of one transcript page. Big conversations are read in slices. */
 const TRANSCRIPT_PAGE_BYTES = 400 * 1024;
 const MAX_TOOL_TEXT = 4000;
@@ -515,9 +524,7 @@ export async function deleteSession(sessionId: string): Promise<boolean> {
 async function readTranscript(filePath: string): Promise<ParsedTranscript> {
 	const parsed = await parseItemsFile(filePath);
 	const items = [...parsed.items];
-	for (const subagent of await readSubagents(filePath)) {
-		insertSubagent(items, subagent);
-	}
+	insertSubagents(items, await readSubagents(filePath));
 	if (items.length <= MAX_ITEMS) {
 		return parsed.compactedAt === undefined ? { items } : { items, compactedAt: parsed.compactedAt };
 	}
@@ -592,20 +599,21 @@ class TranscriptParser {
 			return;
 		}
 		const messageId = entry.message?.id;
+		const at = entry.timestamp;
 		for (const block of blocksOf(entry)) {
 			if (block.type === 'text' && typeof block.text === 'string' && !isMetaText(block.text)) {
 				// A subagent's prompt is its task description, already on the card.
 				if (this.parentToolUseId && entry.type === 'user') {
 					continue;
 				}
-				this.items.push({ kind: entry.type === 'user' ? 'user' : 'assistant', text: block.text, messageId, parentToolUseId: this.parentToolUseId });
+				this.items.push({ kind: entry.type === 'user' ? 'user' : 'assistant', text: block.text, messageId, parentToolUseId: this.parentToolUseId, at });
 			} else if (block.type === 'thinking' && typeof block.thinking === 'string' && block.thinking.trim()) {
 				// Replayed so the reasoning block survives a page reload; the live
 				// stream only carries it as deltas.
-				this.items.push({ kind: 'thinking', text: block.thinking, messageId, parentToolUseId: this.parentToolUseId });
+				this.items.push({ kind: 'thinking', text: block.thinking, messageId, parentToolUseId: this.parentToolUseId, at });
 			} else if (block.type === 'tool_use' && block.id && block.name) {
 				this.toolIndexes.set(block.id, this.items.length);
-				this.items.push({ kind: 'tool', id: block.id, name: block.name, input: block.input, parentToolUseId: this.parentToolUseId });
+				this.items.push({ kind: 'tool', id: block.id, name: block.name, input: block.input, parentToolUseId: this.parentToolUseId, at });
 			} else if (block.type === 'tool_result' && block.tool_use_id) {
 				const index = this.toolIndexes.get(block.tool_use_id);
 				if (index === undefined) {
@@ -675,8 +683,22 @@ async function parseItemsFile(filePath: string): Promise<ParsedTranscript> {
 
 interface SubagentTranscript {
 	readonly agentId: string;
-	readonly meta: { readonly agentType?: string; readonly description?: string; readonly toolUseId?: string };
+	readonly meta: {
+		readonly agentType?: string;
+		readonly description?: string;
+		/** Links to the spawning tool card in the main transcript, when present. */
+		readonly toolUseId?: string;
+		/** Set on nested agents; links to the agent that spawned them. */
+		readonly parentAgentId?: string;
+		/** CLI terminal markers. Absent means the agent never recorded an ending. */
+		readonly finished?: boolean;
+		readonly stoppedByUser?: boolean;
+	};
 	readonly items: readonly TranscriptItem[];
+	/** When the subagent's file was last written, for placing it in the timeline. */
+	readonly at: string;
+	/** The log is still being written — the agent is live despite no terminal marker. */
+	readonly active: boolean;
 }
 
 /**
@@ -690,56 +712,131 @@ async function readSubagents(sessionFile: string): Promise<readonly SubagentTran
 	const files = (await fs.readdir(directory).catch(() => [])).filter(file => file.endsWith('.meta.json'));
 	const transcripts: SubagentTranscript[] = [];
 	for (const file of files) {
-		const meta = parseJson(await fs.readFile(path.join(directory, file), 'utf8').catch(() => ''));
-		const raw = await fs.readFile(path.join(directory, file.replace(/\.meta\.json$/, '.jsonl')), 'utf8').catch(() => '');
+		const metaPath = path.join(directory, file);
+		const logPath = path.join(directory, file.replace(/\.meta\.json$/, '.jsonl'));
+		const meta = parseJson(await fs.readFile(metaPath, 'utf8').catch(() => ''));
+		const [raw, stat] = await Promise.all([
+			fs.readFile(logPath, 'utf8').catch(() => ''),
+			fs.stat(logPath).catch(() => undefined),
+		]);
 		if (!raw) {
 			continue;
 		}
+		const parsed = parseItems(raw, typeof meta['toolUseId'] === 'string' ? meta['toolUseId'] : undefined).items;
+		// Prefer the first step's own timestamp; the file's mtime is the fallback
+		// for a subagent that has not written a step yet.
+		const at = parsed.find(item => item.at !== undefined)?.at
+			?? new Date(stat?.mtimeMs ?? 0).toISOString();
+		// A live agent keeps appending to its log. A stale mtime means the file
+		// is a leftover from an earlier session whose daemon no longer runs it —
+		// absence of a terminal marker alone cannot tell the two apart.
+		const active = stat !== undefined && Date.now() - stat.mtimeMs < ACTIVE_SUBAGENT_MS;
 		transcripts.push({
 			agentId: file.replace(/\.meta\.json$/, '').replace(/^agent-/, ''),
 			meta: {
 				agentType: typeof meta['agentType'] === 'string' ? meta['agentType'] : undefined,
 				description: typeof meta['description'] === 'string' ? meta['description'] : undefined,
 				toolUseId: typeof meta['toolUseId'] === 'string' ? meta['toolUseId'] : undefined,
+				parentAgentId: typeof meta['parentAgentId'] === 'string' ? meta['parentAgentId'] : undefined,
+				finished: meta['finished'] === true,
+				stoppedByUser: meta['stoppedByUser'] === true,
 			},
-			items: parseItems(raw, typeof meta['toolUseId'] === 'string' ? meta['toolUseId'] : undefined).items,
+			items: parsed,
+			at,
+			active,
 		});
 	}
 	return transcripts;
 }
 
-/** Puts a subagent's steps right after the card that spawned them. */
-function insertSubagent(items: TranscriptItem[], subagent: SubagentTranscript): void {
-	if (!subagent.meta.toolUseId) {
-		items.push(...subagent.items);
+/** Terminal markers win; otherwise a still-growing log means a live agent. */
+function subagentStatus(subagent: SubagentTranscript): string {
+	return subagent.meta.finished ? 'completed'
+		: subagent.meta.stoppedByUser || !subagent.active ? 'stopped'
+		: 'running';
+}
+
+/** Where an agent's steps hang: the spawning tool card, or a synthetic id. */
+function subagentCardId(subagent: SubagentTranscript): string {
+	return subagent.meta.toolUseId ?? `subagent:${subagent.agentId}`;
+}
+
+/**
+ * Folds every subagent into the main transcript, nesting children under the
+ * card that spawned them. A top-level agent's `toolUseId` names a tool card in
+ * the main jsonl; a nested agent only has `parentAgentId`, so it gets a
+ * synthetic card hung off its parent's card. Steps always hang off their own
+ * agent's card, which is what the panel's `childrenOf` walks to render the tree.
+ */
+function insertSubagents(items: TranscriptItem[], subagents: readonly SubagentTranscript[]): void {
+	if (subagents.length === 0) {
 		return;
 	}
-	const toolUseId = subagent.meta.toolUseId;
-	const task = {
-		taskId: subagent.agentId,
-		status: 'completed',
-		description: subagent.meta.description,
-		subagentType: subagent.meta.agentType,
-		taskType: 'local_agent',
-	};
-	const index = items.findIndex(item => item.kind === 'tool' && item.id === toolUseId);
-	if (index >= 0) {
-		const card = items[index];
-		if (card?.kind === 'tool') {
-			items[index] = { ...card, task };
+	const byAgent = new Map(subagents.map(sub => [sub.agentId, sub]));
+	// Parents must exist before children so a child can find its anchor card.
+	const depth = (sub: SubagentTranscript): number => {
+		let levels = 0;
+		let current = sub;
+		const seen = new Set([sub.agentId]);
+		while (current.meta.parentAgentId && !seen.has(current.meta.parentAgentId)) {
+			const parent = byAgent.get(current.meta.parentAgentId);
+			if (!parent) {
+				break;
+			}
+			seen.add(parent.agentId);
+			current = parent;
+			levels += 1;
 		}
-		items.splice(index + 1, 0, ...subagent.items);
-		return;
+		return levels;
+	};
+	const ordered = [...subagents].sort((a, b) => depth(a) - depth(b));
+
+	for (const sub of ordered) {
+		const cardId = subagentCardId(sub);
+		const parentId = sub.meta.parentAgentId;
+		const parentCardId = parentId === undefined ? undefined : byAgent.has(parentId) ? subagentCardId(byAgent.get(parentId)!) : undefined;
+		const task = {
+			taskId: sub.agentId,
+			status: subagentStatus(sub),
+			description: sub.meta.description,
+			subagentType: sub.meta.agentType,
+			taskType: 'local_agent',
+		};
+		const steps = sub.items.map(item => item.at === undefined ? { ...item, at: sub.at } : item);
+		const existing = items.findIndex(item => item.kind === 'tool' && item.id === cardId);
+		if (existing >= 0) {
+			const card = items[existing];
+			if (card?.kind === 'tool') {
+				items[existing] = { ...card, task };
+			}
+			items.splice(existing + 1, 0, ...steps.map(step => ({ ...step, parentToolUseId: cardId })));
+			continue;
+		}
+		// No spawning card in the main jsonl: synthesize one. A nested agent's
+		// card hangs off its parent's card, so the panel folds the whole subtree
+		// into the place the agent was actually spawned.
+		const card: TranscriptItem = {
+			kind: 'tool',
+			id: cardId,
+			name: 'Agent',
+			input: { description: sub.meta.description, subagent_type: sub.meta.agentType },
+			parentToolUseId: parentCardId,
+			task,
+			at: sub.at,
+		};
+		const at = Date.parse(sub.at);
+		let position = items.length;
+		if (Number.isFinite(at)) {
+			for (let i = items.length - 1; i >= 0; i -= 1) {
+				const itemAt = items[i]?.at === undefined ? Number.NaN : Date.parse(items[i]!.at!);
+				if (Number.isFinite(itemAt) && itemAt <= at) {
+					position = i + 1;
+					break;
+				}
+			}
+		}
+		items.splice(position, 0, card, ...steps.map(step => ({ ...step, parentToolUseId: cardId })));
 	}
-	// The spawning call itself was not recorded (older CLI): synthesize the card
-	// so the steps still have somewhere to live.
-	items.push({
-		kind: 'tool',
-		id: toolUseId,
-		name: 'Agent',
-		input: { description: subagent.meta.description, subagent_type: subagent.meta.agentType },
-		task,
-	}, ...subagent.items);
 }
 
 function parseJson(raw: string): Record<string, unknown> {
