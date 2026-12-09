@@ -40,6 +40,8 @@ export interface SessionMatch {
 	readonly toolUseId?: string;
 	readonly parentToolUseId?: string;
 	readonly index: number;
+	/** Raw query, used to mark matching words inside the target card. */
+	readonly query?: string;
 }
 
 export async function searchSessions(query: string, includeArchived = false, sessionId?: string): Promise<readonly SessionMatch[]> {

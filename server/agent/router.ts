@@ -165,6 +165,15 @@ export function restartRunningSession(sessionId: string): RestartOutcome {
 const queuedStore = new JsonStore<Record<string, QueuedMessage[]>>('agent-queues.json', {});
 const queuedReady = queuedStore.load();
 
+/** Last `system/init` capabilities per backend, persisted across restarts. */
+interface CachedCapabilities {
+	readonly slashCommands?: readonly string[];
+	readonly skills?: readonly string[];
+	readonly agents?: readonly string[];
+}
+const capabilitiesStore = new JsonStore<Record<string, CachedCapabilities>>('agent-capabilities.json', {});
+const capabilitiesReady = capabilitiesStore.load();
+
 /** Conversations with a live process, including ones no tab is watching. */
 export function listRunningSessions(): readonly RunningSessionInfo[] {
 	return snapshotRunning();
@@ -338,20 +347,6 @@ class AgentConnection {
 	/** Model / permission-mode chosen before any session exists; applied at spawn. */
 	private _pendingModel: string | undefined;
 	private _pendingMode: string | undefined;
-	/**
-	 * Last `system/init` capabilities, per backend.
-	 *
-	 * A brand-new conversation has no process yet, so no `system` event has
-	 * carried the `/` command list and its menu stayed empty until the first
-	 * message started one. The list is backend-static, so the previous init is
-	 * a good answer and `_sendStaticConfig` replays it on attach.
-	 */
-	private static readonly _capabilities = new Map<string, {
-		slashCommands?: readonly string[];
-		skills?: readonly string[];
-		agents?: readonly string[];
-	}>();
-
 	constructor(
 		private readonly _socket: WebSocket,
 		private readonly _options: AgentServerOptions,
@@ -386,7 +381,7 @@ class AgentConnection {
 		if (!this._requestedAgent && !this._entry && this._options.registry.has(stored.default.agent)) {
 			this._agentId = stored.default.agent!;
 		}
-		this._sendStaticConfig();
+		void this._sendStaticConfig();
 		if (this._requestedAgent) {
 			// Picking a backend in the UI should stick across new sessions.
 			void rememberChoice(undefined, { agent: this._driver().id });
@@ -404,7 +399,7 @@ class AgentConnection {
 	 * list again. Config is state, not a step of the stream, so re-sending it
 	 * costs nothing.
 	 */
-	private _sendStaticConfig(sessionId?: string): void {
+	private async _sendStaticConfig(sessionId?: string): Promise<void> {
 		const driver = this._driver();
 		// A new conversation (no id) takes the remembered default; an existing
 		// session takes its own stored choice. A live entry's model is only
@@ -412,7 +407,8 @@ class AgentConnection {
 		// otherwise a socket reused for "new conversation" leaks the old model.
 		const choice = choiceForSession(sessionId, driver.id);
 		const attached = sessionId !== undefined && this._entry?.cliSessionId === sessionId ? this._entry : undefined;
-		const capabilities = AgentConnection._capabilities.get(driver.id);
+		await capabilitiesReady;
+		const capabilities = capabilitiesStore.snapshot[driver.id];
 		this._sendConfig({
 			agent: driver.id,
 			agents: this._options.registry.list(),
@@ -580,7 +576,7 @@ class AgentConnection {
 				const requested = typeof command.sessionId === 'string' && command.sessionId
 					? command.sessionId
 					: undefined;
-				this._sendStaticConfig(requested);
+				void this._sendStaticConfig(requested);
 				let entry = this._entry ?? (requested ? this._findLive(requested) : undefined);
 				if (!entry && !requested) {
 					// The CLI reports its session id with the first `system/init`, so a
@@ -845,12 +841,14 @@ class AgentConnection {
 				entry.skills = event.skills;
 				entry.agents = event.agents;
 				if (event.slashCommands || event.skills || event.agents) {
-					AgentConnection._capabilities.set(entry.agentId, {
-						slashCommands: entry.slashCommands,
-						skills: entry.skills,
-						agents: entry.agents,
-					});
-				}
+					void capabilitiesReady.then(() => capabilitiesStore.update(draft => {
+						draft[entry.agentId] = {
+							slashCommands: event.slashCommands,
+							skills: event.skills,
+							agents: event.agents,
+						};
+						}));
+						}
 				this._live.set(event.sessionId, entry);
 				void rememberSessionChoice(event.sessionId, requested);
 				this._log(`system model=${event.model} mode=${event.permissionMode} session=${event.sessionId.slice(0, 8)}`);

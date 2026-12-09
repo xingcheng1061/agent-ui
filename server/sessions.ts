@@ -889,6 +889,8 @@ export interface SessionMatch {
 	 * Not a jsonl line number: those include system records and subagent files.
 	 */
 	readonly index: number;
+	/** The raw query, so the panel can mark the exact words inside the card. */
+	readonly query?: string;
 }
 
 const SEARCH_SNIPPET = 160;
@@ -956,6 +958,7 @@ async function searchFile(filePath: string, context: SearchContext, needle: stri
 					toolUseId: part.toolUseId,
 					parentToolUseId: 'parentToolUseId' in item ? item.parentToolUseId : undefined,
 					index,
+					query: needle,
 				});
 				from = at + needle.length;
 			}

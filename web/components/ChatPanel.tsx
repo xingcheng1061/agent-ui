@@ -539,6 +539,12 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	const streamingRef = useRef(false);
 	/** Set once `result` arrives; a main delta after it is a late tail, not a new turn. */
 	const afterResultRef = useRef(false);
+	/**
+	 * Sending while an approval is pending makes the server interrupt that turn
+	 * before starting the new one. The old turn's `result` arrives late; without
+	 * this marker it would clear `streaming` for the turn that just began.
+	 */
+	const interruptFromSendRef = useRef(0);
 	/** Texts sent before a new session's id arrived from `system`. */
 	const pendingSentRef = useRef<string[]>([]);
 	/** Clears the busy state a moment after the last late delta. */
@@ -867,7 +873,60 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	const findHitRef = useRef<Element | undefined>(undefined);
 	const clearFindHighlight = () => {
 		findHitRef.current?.classList.remove('find-hit');
+		// Unwrap every <mark> we added and merge the text back, so the DOM is
+		// exactly as it was before the search.
+		findHitRef.current?.querySelectorAll('mark.find-mark').forEach(mark => {
+			const text = document.createTextNode(mark.textContent ?? '');
+			mark.replaceWith(text);
+		});
+		findHitRef.current?.normalize();
 		findHitRef.current = undefined;
+	};
+
+	/** Wraps every case-insensitive occurrence of `query` in the card with <mark>. */
+	const markMatchText = (root: Element, query: string | undefined) => {
+		if (!query) {
+			return;
+		}
+		const needle = query.toLowerCase();
+		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+			acceptNode: node => {
+				// Skip our own marks and script/style; keep nodes that can match.
+				if (node.parentElement?.closest('mark.find-mark, script, style')) {
+					return NodeFilter.FILTER_REJECT;
+				}
+				return node.textContent?.toLowerCase().includes(needle)
+					? NodeFilter.FILTER_ACCEPT
+					: NodeFilter.FILTER_REJECT;
+			},
+		});
+		const nodes: Text[] = [];
+		while (walker.nextNode()) {
+			nodes.push(walker.currentNode as Text);
+		}
+		for (const node of nodes) {
+			const text = node.textContent ?? '';
+			const lower = text.toLowerCase();
+			let from = 0;
+			const ranges: Range[] = [];
+			while (true) {
+				const at = lower.indexOf(needle, from);
+				if (at < 0) {
+					break;
+				}
+				const range = document.createRange();
+				range.setStart(node, at);
+				range.setEnd(node, at + query.length);
+				ranges.push(range);
+				from = at + query.length;
+			}
+			// Wrap from the end so earlier ranges keep their offsets.
+			for (const range of ranges.reverse()) {
+				const mark = document.createElement('mark');
+				mark.className = 'find-mark';
+				range.surroundContents(mark);
+			}
+		}
 	};
 	useEffect(() => {
 		const onClear = () => clearFindHighlight();
@@ -909,6 +968,7 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 			}
 			node.scrollIntoView({ block: 'center' });
 			clearFindHighlight();
+			markMatchText(node, focusMatch.match.query);
 			node.classList.add('find-hit');
 			findHitRef.current = node;
 			return true;
@@ -1222,10 +1282,20 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 					});
 					return;
 				case 'result': {
+					// A message sent while an approval was pending interrupts that
+					// turn; its late `error_during_execution` result belongs to the
+					// old turn and must not mark the new one as finished.
+					const staleInterrupt = event.subtype === 'error_during_execution'
+						&& Date.now() - interruptFromSendRef.current < 3000;
+					if (staleInterrupt) {
+						interruptFromSendRef.current = 0;
+					}
 					closeStream();
 					afterResultRef.current = true;
-					setStreaming(false);
-					setThinkingTokens(0);
+					setStreaming(staleInterrupt ? true : false);
+					if (!staleInterrupt) {
+						setThinkingTokens(0);
+					}
 					// The turn is over: whatever approval was on screen belongs to it
 					// and can never be answered now.
 					setPermission(undefined);
@@ -1497,7 +1567,12 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 				pendingSentRef.current.push(text);
 			}
 		}
-		// Sending a message drops a pending approval on the server side.
+		// Sending a message drops a pending approval on the server side, which
+		// interrupts the old turn. Mark that so its late `result` cannot turn off
+		// the streaming state of the new turn this message just started.
+		if (permission !== undefined) {
+			interruptFromSendRef.current = Date.now();
+		}
 		setPermission(undefined);
 		clearAttention();
 		changeDraft('');
@@ -2178,9 +2253,18 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 							.map(anchor => listRef.current?.querySelector(`[data-anchor="${CSS.escape(anchor)}"]`))
 							.find((element): element is Element => element !== undefined && element !== null);
 						if (node) {
+							// A nested card is folded by default; open its own and every
+							// ancestor `<details>` so the highlighted card is visible.
+							for (const details of [node, ...ancestorsOf(node, listRef.current)]) {
+								for (const element of [details, ...details.querySelectorAll('details')]) {
+									if (element instanceof HTMLDetailsElement && !element.open) {
+										element.open = true;
+									}
+								}
+							}
 							node.scrollIntoView({ block: 'center' });
 							node.classList.add('chat-hit');
-							window.setTimeout(() => node.classList.remove('chat-hit'), 2200);
+							window.setTimeout(() => node.classList.remove('chat-hit'), 3000);
 						} else {
 							setStatus(t('该任务卡片不在当前加载的消息中'));
 						}

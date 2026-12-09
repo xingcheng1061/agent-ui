@@ -7,12 +7,15 @@ import {
 	type DirectoryHit,
 	type GroupInfo,
 	type ProjectInfo,
+	type SessionEntry,
 } from '../api';
 import { t } from '../i18n';
 
 interface NewSessionDialogProps {
 	readonly projects: readonly ProjectInfo[];
 	readonly groups: readonly GroupInfo[];
+	/** Sessions let a selected group reveal which project directories it uses. */
+	readonly sessions?: readonly SessionEntry[];
 	/**
 	 * `browse` picks a folder to read instead of one to start in: no group, no
 	 * conversation, and the folder is the only thing being chosen.
@@ -23,7 +26,7 @@ interface NewSessionDialogProps {
 	readonly onCreate: (root: string, groupId?: string) => Promise<void> | void;
 }
 
-export function NewSessionDialog({ projects, groups, mode = 'create', onClose, onCreate }: NewSessionDialogProps) {
+export function NewSessionDialog({ projects, groups, sessions = [], mode = 'create', onClose, onCreate }: NewSessionDialogProps) {
 	const browsing = mode === 'browse';
 	const [tab, setTab] = useState<'projects' | 'browse'>('projects');
 	// Chosen up front: a conversation can be filed while it is being created,
@@ -136,9 +139,22 @@ export function NewSessionDialog({ projects, groups, mode = 'create', onClose, o
 	};
 
 	const query = projectQuery.trim().toLowerCase();
-	const visibleProjects = query === ''
-		? projects
-		: projects.filter(project => project.name.toLowerCase().includes(query) || project.cwd.toLowerCase().includes(query));
+	// Group members are session ids; resolve them through the session list to
+	// the project directories they belong to, then float those projects up.
+	const groupRoots = new Set(
+		selectedGroup?.members
+			.map(id => sessions.find(session => session.id === id)?.cwd)
+			.filter((cwd): cwd is string => cwd !== undefined) ?? [],
+	);
+	const orderedProjects = groupRoots.size === 0
+		? [...projects]
+		: [
+			...projects.filter(project => groupRoots.has(project.cwd)),
+			...projects.filter(project => !groupRoots.has(project.cwd)),
+		];
+	const visibleProjects = (query === ''
+		? orderedProjects
+		: orderedProjects.filter(project => project.name.toLowerCase().includes(query) || project.cwd.toLowerCase().includes(query)));
 
 	return (
 		<div className="modal-backdrop" onClick={onClose}>
@@ -239,7 +255,10 @@ export function NewSessionDialog({ projects, groups, mode = 'create', onClose, o
 									onClick={() => { void create(project.cwd); }}
 									disabled={busy}
 								>
-									<span className="modal-item-name">{project.name}</span>
+									<span className="modal-item-name">
+										{project.name}
+										{groupRoots.has(project.cwd) && <span className="modal-item-badge">{t('组内')}</span>}
+									</span>
 									<span className="modal-item-sub">{project.cwd}</span>
 								</button>
 							))}

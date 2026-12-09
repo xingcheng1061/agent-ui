@@ -879,6 +879,7 @@ export function App() {
 				<NewSessionDialog
 					projects={projects}
 					groups={groups}
+					sessions={sessions}
 					mode={dialogMode}
 					onClose={() => setDialogOpen(false)}
 					onCreate={dialogMode === 'browse' ? openProject : startSession}
