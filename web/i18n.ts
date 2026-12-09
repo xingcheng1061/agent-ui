@@ -27,6 +27,8 @@ const EN: Readonly<Record<string, string>> = {
 	'明亮主题': 'Light theme',
 	'暗色主题': 'Dark theme',
 	'切换明亮 / 暗色主题': 'Toggle light / dark theme',
+	'调整字体大小': 'Adjust font size',
+	'字体 {percent}%': 'Font {percent}%',
 	'需要审批时用声音和系统通知提醒；开启会请求浏览器通知权限': 'Sound and a system notification when an approval is needed; enabling asks for permission',
 	'提醒：开': 'Alerts: on',
 	'提醒：关': 'Alerts: off',

@@ -9,9 +9,10 @@ import { installTypeScriptDiagnostics } from './components/tsDiagnostics';
 // Tailwind's rules are layered, so `styles.css` keeps the final say.
 import './tailwind.css';
 import './styles.css';
-// Applies `data-theme` before the first paint, so there is no flash of the
-// wrong palette. Must run before the styles are used.
+// Applies `data-theme` and `--font-scale` before the first paint, so there is
+// no flash of the wrong palette or size. Must run before the styles are used.
 import './theme';
+import './fontScale';
 
 /**
  * A render error used to take the whole app with it: React unmounts the tree and

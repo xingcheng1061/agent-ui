@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { readFile, writeFile } from '../api';
 import { languageForPath, modelUri, monaco } from '../monacoSetup';
 import { getTheme } from '../theme';
+import { getFontScale, onFontScaleChange } from '../fontScale';
 import { t } from '../i18n';
 import { documentEdited, trackDocument, untrackDocument } from './editorLsp';
 import { Markdown } from './Markdown';
@@ -173,7 +174,7 @@ export function Editor({ root, filePath, preview = false, reloadToken = 0, revea
 			// `vs-dark` threw away the semantic rules `monacoSetup` installed.
 			theme: getTheme() === 'light' ? 'agentui-light' : 'agentui-dark',
 			automaticLayout: true,
-			fontSize: 13,
+			fontSize: Math.round(13 * getFontScale()),
 			minimap: { enabled: false },
 			scrollBeyondLastLine: false,
 			smoothScrolling: true,
@@ -181,6 +182,7 @@ export function Editor({ root, filePath, preview = false, reloadToken = 0, revea
 			tabSize: 4,
 		});
 		editorRef.current = editor;
+		const offFontScale = onFontScaleChange(scale => editor.updateOptions({ fontSize: Math.round(13 * scale) }));
 		// Semantic tokens are only painted when this switch is on; the theme
 		// picks the colours, but it does not enable the feature by itself.
 		editor.updateOptions({ 'semanticHighlighting.enabled': true } as unknown as monaco.editor.IEditorOptions);
@@ -189,6 +191,7 @@ export function Editor({ root, filePath, preview = false, reloadToken = 0, revea
 		});
 
 		return () => {
+			offFontScale();
 			window.clearTimeout(previewTimerRef.current);
 			window.clearTimeout(saveCursorTimerRef.current);
 			dirtySubscriptionRef.current?.dispose();

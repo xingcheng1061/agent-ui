@@ -38,6 +38,7 @@ import { Splitter, clamp, usePersistedSize } from './components/Splitter';
 import { attentionEnabled, onAttentionChange, setAttentionEnabled } from './attention';
 import { setLang, t, useLang } from './i18n';
 import { getTheme, toggleTheme } from './theme';
+import { FONT_SCALES, getFontScale, setFontScale } from './fontScale';
 import { Workspace } from './components/Workspace';
 import { disposeAllTerminalSessions } from './components/terminalSessions';
 import { readRailSortPrefs, writeRailSortPref, type RailSortPrefs, type SortMode } from './components/railSortPrefs';
@@ -165,6 +166,7 @@ export function App() {
 	// The label has to follow the theme, so it lives in state rather than being
 	// read once during render.
 	const [theme, setThemeState] = useState(getTheme);
+	const [fontScale, setFontScaleState] = useState(getFontScale);
 	// Approvals arrive from a background tab, so the reminder switch is part of
 	// the shell rather than of the chat panel that happens to be open.
 	const [attentionOn, setAttentionOn] = useState(attentionEnabled);
@@ -750,6 +752,19 @@ export function App() {
 					onClick={() => setThemeState(toggleTheme())}
 				>
 					{theme === 'dark' ? t('明亮主题') : t('暗色主题')}
+				</button>
+				<button
+					type="button"
+					className="toggle"
+					title={t('调整字体大小')}
+					onClick={() => {
+						const index = FONT_SCALES.indexOf(fontScale);
+						const next = FONT_SCALES[(index + 1) % FONT_SCALES.length]!;
+						setFontScale(next);
+						setFontScaleState(next);
+					}}
+				>
+					{t('字体 {percent}%', { percent: Math.round(fontScale * 100) })}
 				</button>
 				<button
 					type="button"

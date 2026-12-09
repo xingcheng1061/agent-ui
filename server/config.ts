@@ -12,6 +12,20 @@ export const PORT = Number(process.env.AGENT_UI_PORT ?? 4711);
 /** Optional shared secret. When set, every API request and WS handshake must present `?token=`. */
 export const ACCESS_TOKEN = process.env.AGENT_UI_TOKEN ?? '';
 
+/**
+ * Bytes of the newest transcript page sent when a conversation opens. Smaller
+ * pages render faster (a 400KB page is ~800 items and costs ~330ms in the
+ * browser); older pages are fetched on demand by "load earlier".
+ * Set AGENT_UI_TRANSCRIPT_PAGE_KB to tune (16-2048 KB).
+ */
+export const TRANSCRIPT_PAGE_BYTES = transcriptPageBytes();
+
+function transcriptPageBytes(): number {
+	const configured = Number(process.env['AGENT_UI_TRANSCRIPT_PAGE_KB'] ?? '');
+	const kb = Number.isFinite(configured) && configured > 0 ? configured : 120;
+	return Math.round(Math.min(Math.max(kb, 16), 2048) * 1024);
+}
+
 /** Maximum seconds a single dictation may run; set via AGENT_UI_DICTATION_MAX_SECONDS. */
 export const DICTATION_MAX_SECONDS = dictationLimit();
 

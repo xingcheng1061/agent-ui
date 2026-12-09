@@ -547,25 +547,8 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	const [queued, setQueued] = useState<readonly QueuedMessage[]>([]);
 	/** Last queue snapshot, so a shrinking queue can tell what started running. */
 	const queuedRef = useRef<readonly QueuedMessage[]>([]);
-	/**
-	 * Queue entries that already have a user bubble — everything this page sent
-	 * itself. Consumed one by one when the queue shrinks, so a reload (where the
-	 * bubbles were never created here) prints them and a normal send does not
-	 * print them twice.
-	 */
-	const queueShownRef = useRef<string[]>([]);
 	/** Entries cancelled here, so the next snapshot does not print them as sent. */
 	const droppedQueuedRef = useRef<Set<string>>(new Set());
-
-	/** Takes one matching entry off the "already on screen" list. */
-	const consumeQueueShown = (text: string): boolean => {
-		const index = queueShownRef.current.indexOf(text);
-		if (index < 0) {
-			return false;
-		}
-		queueShownRef.current.splice(index, 1);
-		return true;
-	};
 	const onSessionStartedRef = useRef(onSessionStarted);
 	const onTurnEndRef = useRef(onTurnEnd);
 
@@ -650,7 +633,6 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 		setBackendLive(undefined);
 		setQueued([]);
 		queuedRef.current = [];
-		queueShownRef.current = [];
 		setThinkingTokens(0);
 	};
 
@@ -783,12 +765,7 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 					// would vanish on every switch without this.
 					...restoredSent
 						.filter(text => !transcriptTexts.has(text))
-						.map(text => {
-							// If this text is still queued, its bubble is already here;
-							// don't let the queue handler print a second one later.
-							queueShownRef.current.push(text);
-							return { kind: 'user' as const, id: nextId(), text };
-						}),
+						.map(text => ({ kind: 'user' as const, id: nextId(), text })),
 				]);
 				setHasMore(page.hasMore);
 				oldestRef.current = page.start ?? 0;
@@ -1052,21 +1029,23 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 					const previous = queuedRef.current;
 					queuedRef.current = event.items;
 					setQueued(event.items);
-					// A message leaves the queue because its turn started. When this page
-					// did not send it itself — a reload while the queue was already
-					// there — no other event would ever show it as a user bubble, so the
-					// transcript would read as if the agent answered nothing.
+					// A message that leaves the queue is a turn that actually started —
+					// whether it was queued here or before a reload. Draw its bubble now
+					// (not when it was enqueued), and mirror it so a later remount keeps
+					// it until the jsonl catches up.
 					const waiting = event.items.map(item => item.text);
 					for (const item of previous) {
-						// Cancelled here: it left the queue on purpose, so it is not a
-						// message that started running.
+						// Cancelled or promoted here: not a turn that began on its own.
 						if (droppedQueuedRef.current.delete(item.id)) {
 							continue;
 						}
-						if (waiting.includes(item.text) || consumeQueueShown(item.text)) {
+						if (waiting.includes(item.text)) {
 							continue;
 						}
 						setItems(items => [...items, { kind: 'user', id: nextId(), text: item.text }]);
+						if (resumeIdRef.current) {
+							addSentMessage(resumeIdRef.current, item.text);
+						}
 					}
 					return;
 				}
@@ -1503,18 +1482,20 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 			return;
 		}
 		streamRef.current.clear();
-		setItems(previous => [...previous, { kind: 'user', id: nextId(), text }]);
-		// Keep the bubble across a remount: a message sent mid-turn is in the
-		// server queue, not yet in the jsonl, so re-reading history would omit it.
-		if (resumeIdRef.current) {
-			addSentMessage(resumeIdRef.current, text);
-		} else {
-			// A brand-new session gets its id from the CLI's `system` event.
-			pendingSentRef.current.push(text);
-		}
-		if (streamingRef.current && !immediate) {
-			// This one joins the queue and already has its bubble.
-			queueShownRef.current.push(text);
+		// A queued message waits in the queue strip until its turn actually
+		// starts; painting its bubble now would make it look already delivered.
+		// The `queue` handler draws the bubble when the server takes it out.
+		const waiting = streamingRef.current && !immediate;
+		if (!waiting) {
+			setItems(previous => [...previous, { kind: 'user', id: nextId(), text }]);
+			// Keep the bubble across a remount: a message sent mid-turn is not yet
+			// in the jsonl, so re-reading history would omit it.
+			if (resumeIdRef.current) {
+				addSentMessage(resumeIdRef.current, text);
+			} else {
+				// A brand-new session gets its id from the CLI's `system` event.
+				pendingSentRef.current.push(text);
+			}
 		}
 		// Sending a message drops a pending approval on the server side.
 		setPermission(undefined);
@@ -1553,15 +1534,9 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	};
 
 	/**
-	 * Removes a queued message, puts its text back into the composer, and drops
-	 * the bubble that `submitText` painted the moment it was queued.
-	 *
-	 * That bubble is the whole bug: cancelling only ever touched the queue
-	 * snapshot and the server, so a message that was never sent stayed on screen
-	 * as if the agent had been handed it. Recalling it here makes the visual
-	 * state match the real one — and the text is not lost, it goes back for
-	 * editing. A snapshot from another tab (where no bubble was painted) simply
-	 * finds nothing to remove.
+	 * Takes a queued message back into the composer. The message was never drawn
+	 * in the transcript (it waited in the queue strip), so there is no bubble to
+	 * remove — only the server queue and this panel's queue snapshot.
 	 */
 	const recallQueued = (id: string) => {
 		const item = queuedRef.current.find(candidate => candidate.id === id);
@@ -1572,22 +1547,6 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 		// otherwise treat that as "its turn started" and print it as a message.
 		droppedQueuedRef.current.add(id);
 		if (item) {
-			setItems(previous => {
-				// The bubble was appended by submitText, so it is the last user
-				// item with this text. Walk backwards to avoid dropping an older,
-				// already-executed message that happened to read the same.
-				for (let index = previous.length - 1; index >= 0; index -= 1) {
-					const candidate = previous[index];
-					if (candidate && candidate.kind === 'user' && candidate.text === item.text) {
-						return [...previous.slice(0, index), ...previous.slice(index + 1)];
-					}
-				}
-				return previous;
-			});
-			const shown = queueShownRef.current.indexOf(item.text);
-			if (shown >= 0) {
-				queueShownRef.current.splice(shown, 1);
-			}
 			const restored = draftRef.current.trim()
 				? `${draftRef.current.replace(/[\r\n]+$/, '')}\n${item.text}`
 				: item.text;

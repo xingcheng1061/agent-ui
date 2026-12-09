@@ -124,7 +124,7 @@ body {
 	background: var(--bg);
 	color: var(--fg);
 	font-family: var(--font-ui);
-	font-size: 13px;
+	font-size: calc(13px * var(--font-scale, 1));
 	overflow: hidden;
 }
 
@@ -169,7 +169,7 @@ button {
 }
 
 .project-chip {
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--accent);
 	border: 1px solid var(--border);
 	border-radius: 10px;
@@ -180,7 +180,7 @@ button {
 
 .project-root {
 	color: var(--fg-dim);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -203,7 +203,7 @@ button {
 	background: transparent;
 	border: none;
 	color: var(--fg-dim);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	padding: 2px 12px;
 	border-radius: 3px;
 	cursor: pointer;
@@ -218,7 +218,7 @@ button {
 	background: transparent;
 	border: 1px solid var(--border);
 	color: var(--fg);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	padding: 3px 8px;
 	border-radius: 4px;
 	cursor: pointer;
@@ -288,7 +288,7 @@ button {
 	color: #fff;
 	border-radius: 4px;
 	padding: 6px 10px;
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -328,7 +328,7 @@ button {
 	border-radius: 3px;
 	color: var(--fg-dim);
 	font: inherit;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -373,14 +373,14 @@ button {
 }
 
 .rail-project-name {
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .rail-project-path {
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -422,7 +422,7 @@ button {
 	align-items: center;
 	gap: 5px;
 	padding: 2px 8px 4px;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	cursor: pointer;
 }
@@ -443,7 +443,7 @@ button {
 	color: var(--fg);
 	border: 1px solid var(--border);
 	border-radius: 4px;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	padding: 4px 6px;
 	cursor: pointer;
 	text-align: left;
@@ -464,7 +464,7 @@ button {
 
 .project-filter-caret {
 	flex: none;
-	font-size: 9px;
+	font-size: calc(9px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -491,7 +491,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 4px;
 	padding: 4px 6px;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	outline: none;
 }
 
@@ -516,7 +516,7 @@ button {
 	border: none;
 	border-radius: 4px;
 	color: var(--fg);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	text-align: left;
 	cursor: pointer;
 }
@@ -539,13 +539,13 @@ button {
 
 .project-filter-count {
 	flex: none;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
 .project-filter-empty {
 	padding: 6px;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -557,7 +557,7 @@ button {
 
 .bucket-title {
 	padding: 10px 12px 4px;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
@@ -646,7 +646,7 @@ button {
 	border-radius: 3px;
 	padding: 2px 4px;
 	font: inherit;
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 	outline: none;
 }
 
@@ -668,7 +668,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 4px;
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	outline: none;
 }
 
@@ -684,7 +684,7 @@ button {
 	align-items: center;
 	gap: 8px;
 	padding: 4px 6px;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -713,7 +713,7 @@ button {
 	align-items: center;
 	gap: 6px;
 	min-width: 0;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 }
 
 .content-hit-kind {
@@ -740,7 +740,7 @@ button {
 
 .content-hit-snippet {
 	display: block;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	line-height: 1.5;
 	color: var(--fg-dim);
 	white-space: normal;
@@ -754,7 +754,7 @@ button {
 
 .content-search-empty {
 	padding: 8px 6px;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -780,7 +780,7 @@ button {
 	border: none;
 	border-radius: 3px;
 	color: var(--fg-dim);
-	font-size: 13px;
+	font-size: calc(13px * var(--font-scale, 1));
 	line-height: 1;
 	cursor: pointer;
 }
@@ -806,7 +806,7 @@ button {
 
 .groups-title {
 	flex: 1;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	font-weight: 600;
 	letter-spacing: 0.06em;
 	color: var(--fg-dim);
@@ -830,7 +830,7 @@ button {
 	border-radius: 4px;
 	color: var(--fg-dim);
 	font: inherit;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -848,7 +848,7 @@ button {
 	border-radius: 4px;
 	color: var(--fg-dim);
 	font: inherit;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -868,7 +868,7 @@ button {
 
 .rail-sort-label {
 	flex: none;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -887,7 +887,7 @@ button {
 	border-radius: 5px;
 	color: var(--fg);
 	font: inherit;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -916,7 +916,7 @@ button {
 	border-radius: 4px;
 	color: var(--fg);
 	font: inherit;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -941,7 +941,7 @@ button {
 	border: 1px solid var(--accent);
 	border-radius: 3px;
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	outline: none;
 }
 
@@ -952,7 +952,7 @@ button {
 	border-radius: 4px;
 	color: #fff;
 	font: inherit;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -972,7 +972,7 @@ button {
 	border: none;
 	color: var(--fg-dim);
 	font: inherit;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -1059,7 +1059,7 @@ button {
 	border: none;
 	color: var(--fg);
 	font: inherit;
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 	font-weight: 600;
 	text-align: left;
 	cursor: default;
@@ -1072,7 +1072,7 @@ button {
 	border-radius: 8px;
 	background: var(--bg-hover);
 	color: var(--fg-dim);
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	font-variant-numeric: tabular-nums;
 }
 
@@ -1096,7 +1096,7 @@ button {
    the point of folding is to stop reading the group's contents. */
 .group-empty {
 	padding: 2px 12px 6px 20px;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	line-height: 1.5;
 }
 
@@ -1131,7 +1131,7 @@ button {
 	border-radius: 3px;
 	color: var(--fg);
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	text-align: left;
 	cursor: pointer;
 }
@@ -1170,7 +1170,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 3px;
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	outline: none;
 }
 
@@ -1185,7 +1185,7 @@ button {
 
 .group-files-hint {
 	margin: 8px 14px 0;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	line-height: 1.55;
 	color: var(--fg-dim);
 }
@@ -1200,7 +1200,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 4px;
 	font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 	line-height: 1.6;
 	outline: none;
 }
@@ -1214,7 +1214,7 @@ button {
 	align-items: center;
 	gap: 10px;
 	padding: 10px 14px 12px;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -1242,7 +1242,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 6px;
 	box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 	line-height: 1.5;
 }
 
@@ -1250,7 +1250,7 @@ button {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	cursor: pointer;
 	padding: 2px 2px 0;
@@ -1265,7 +1265,7 @@ button {
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 	min-width: 0;
 }
 
@@ -1308,7 +1308,7 @@ button {
 	border-radius: 3px;
 	background: var(--warn-bg);
 	color: var(--warn);
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	line-height: 14px;
 }
 
@@ -1317,7 +1317,7 @@ button {
 	align-items: center;
 	gap: 6px;
 	margin-top: 2px;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -1336,7 +1336,7 @@ button {
 .rail-empty {
 	padding: 10px 12px;
 	color: var(--fg-dim);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	line-height: 1.7;
 }
 
@@ -1369,7 +1369,7 @@ button {
 	justify-content: space-between;
 	padding: 10px 12px;
 	border-bottom: 1px solid var(--border);
-	font-size: 13px;
+	font-size: calc(13px * var(--font-scale, 1));
 	font-weight: 600;
 }
 
@@ -1377,7 +1377,7 @@ button {
 	background: transparent;
 	border: none;
 	color: var(--fg-dim);
-	font-size: 16px;
+	font-size: calc(16px * var(--font-scale, 1));
 	cursor: pointer;
 	line-height: 1;
 }
@@ -1393,7 +1393,7 @@ button {
 	border: 1px solid transparent;
 	border-bottom: none;
 	color: var(--fg-dim);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	padding: 5px 12px;
 	cursor: pointer;
 	border-radius: 4px 4px 0 0;
@@ -1418,7 +1418,7 @@ button {
 
 .modal-group-label {
 	flex: none;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -1440,7 +1440,7 @@ button {
 	border-radius: 4px;
 	color: var(--fg-dim);
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	text-align: left;
 	cursor: pointer;
 }
@@ -1473,7 +1473,7 @@ button {
 
 .group-pick-caret {
 	flex: none;
-	font-size: 9px;
+	font-size: calc(9px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -1502,7 +1502,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 4px;
 	padding: 5px 8px;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	outline: none;
 }
 
@@ -1539,11 +1539,11 @@ button {
 }
 
 .modal-item-name {
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 }
 
 .modal-item-sub {
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1579,7 +1579,7 @@ button {
 	border-radius: 4px;
 	padding: 4px 8px;
 	font-family: var(--font-mono);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	outline: none;
 }
 
@@ -1607,7 +1607,7 @@ button {
 	flex: 1;
 	min-width: 0;
 	font-family: var(--font-mono);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -1620,7 +1620,7 @@ button {
 	color: #fff;
 	padding: 5px 12px;
 	border-radius: 4px;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	cursor: pointer;
 	white-space: nowrap;
 }
@@ -1634,7 +1634,7 @@ button {
 .modal-error {
 	padding: 8px 12px;
 	color: var(--danger);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	border-top: 1px solid var(--border);
 }
 
@@ -1685,7 +1685,7 @@ button {
 	background: var(--bg-elevated);
 	color: var(--fg);
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	cursor: pointer;
 	box-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
 }
@@ -1702,7 +1702,7 @@ button {
 	height: 30px;
 	padding: 0 12px;
 	border-bottom: 1px solid var(--border);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	min-width: 0;
 }
@@ -1730,7 +1730,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 4px;
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	outline: none;
 }
 
@@ -1743,7 +1743,7 @@ button {
 	min-width: 46px;
 	text-align: center;
 	font-family: var(--font-mono);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -1758,7 +1758,7 @@ button {
 	border-radius: 4px;
 	color: var(--fg);
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -1812,7 +1812,7 @@ button {
 	background: transparent;
 	border: 1px solid var(--border);
 	color: var(--fg);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	padding: 2px 10px;
 	border-radius: 10px;
 	cursor: pointer;
@@ -1911,7 +1911,7 @@ button {
 
 .chat-empty {
 	color: var(--fg-dim);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	padding: 8px;
 	line-height: 1.7;
 }
@@ -1926,7 +1926,7 @@ button {
 .msg {
 	padding: 8px 11px;
 	border-radius: 6px;
-	font-size: 13px;
+	font-size: calc(13px * var(--font-scale, 1));
 	line-height: 1.6;
 	white-space: pre-wrap;
 	word-break: break-word;
@@ -1946,7 +1946,7 @@ button {
 	padding: 0 5px;
 	border: 1px solid currentColor;
 	border-radius: 6px;
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	line-height: 15px;
 	vertical-align: 1px;
 	opacity: 0.7;
@@ -1961,7 +1961,7 @@ button {
 .msg.thinking {
 	padding: 0;
 	color: var(--fg-dim);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	border-left: 2px solid var(--border);
 	border-radius: 0;
 	background: transparent;
@@ -1996,7 +1996,7 @@ button {
 .thinking-count {
 	flex: none;
 	font-family: var(--font-mono);
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	opacity: 0.6;
 }
 
@@ -2011,7 +2011,7 @@ button {
 
 .thinking-summary::before {
 	content: '▸';
-	font-size: 9px;
+	font-size: calc(9px * var(--font-scale, 1));
 	line-height: 1;
 	transition: transform 120ms;
 }
@@ -2051,7 +2051,7 @@ button {
 	gap: 8px;
 	background: var(--danger-bg);
 	color: var(--danger);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 }
 
 .msg-error-text {
@@ -2067,7 +2067,7 @@ button {
 	border: none;
 	background: transparent;
 	color: inherit;
-	font-size: 13px;
+	font-size: calc(13px * var(--font-scale, 1));
 	line-height: 1.2;
 	opacity: 0.7;
 	cursor: pointer;
@@ -2078,7 +2078,7 @@ button {
 }
 
 .msg.result {
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	background: transparent;
 	border-top: 1px dashed var(--border);
@@ -2095,7 +2095,7 @@ button {
 	background: var(--surface);
 	border: 1px solid var(--border);
 	font-family: var(--font-mono);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	padding: 6px 9px;
 }
 
@@ -2146,7 +2146,7 @@ button {
 
 .msg-long-meta {
 	flex: none;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -2232,7 +2232,7 @@ button {
 	border-radius: 6px;
 	padding: 8px 10px;
 	font-family: var(--font-ui);
-	font-size: 13px;
+	font-size: calc(13px * var(--font-scale, 1));
 	line-height: 1.55;
 	outline: none;
 }
@@ -2254,7 +2254,7 @@ button {
 	padding: 5px 16px;
 	border-radius: 4px;
 	cursor: pointer;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 }
 
 .composer-actions .primary:disabled {
@@ -2344,7 +2344,7 @@ button {
 	border: 1px solid transparent;
 	border-radius: 3px;
 	color: var(--fg-dim);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	padding: 3px 6px;
 	cursor: pointer;
 	white-space: nowrap;
@@ -2374,7 +2374,7 @@ button {
 	justify-content: space-between;
 	gap: 8px;
 	padding: 6px 10px;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	border-bottom: 1px solid var(--border);
 }
@@ -2404,7 +2404,7 @@ button {
 	color: var(--fg);
 	padding: 4px 8px 4px 10px;
 	cursor: pointer;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 }
 
 .change-row:hover {
@@ -2419,7 +2419,7 @@ button {
 
 .change-status {
 	font-family: var(--font-mono);
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	width: 20px;
 	flex: none;
 	text-align: center;
@@ -2434,7 +2434,7 @@ button {
 .change-arrow {
 	flex: none;
 	width: 10px;
-	font-size: 9px;
+	font-size: calc(9px * var(--font-scale, 1));
 	line-height: 1;
 	color: var(--fg-dim);
 }
@@ -2471,7 +2471,7 @@ button {
 
 .change-stat {
 	flex: none;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	font-family: var(--font-mono);
 }
 
@@ -2496,7 +2496,7 @@ button {
 	display: flex;
 	gap: 8px;
 	padding: 2px 10px;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	background: var(--bg-elevated);
 	border-bottom: 1px solid var(--border);
@@ -2521,7 +2521,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 3px;
 	color: var(--fg-muted);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	line-height: 1;
 	cursor: pointer;
 }
@@ -2538,7 +2538,7 @@ button {
 
 .diff-count {
 	margin-right: 2px;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -2549,7 +2549,7 @@ button {
 
 .diff-note {
 	padding: 6px 10px;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	border-top: 1px solid var(--border);
 }
@@ -2573,7 +2573,7 @@ button {
 	padding: 2px 10px;
 	background: var(--bg-elevated);
 	border-bottom: 1px solid var(--border);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 }
 
 .breadcrumb-path {
@@ -2647,7 +2647,7 @@ button {
 	flex: 1;
 	min-width: 0;
 	font-family: var(--font-mono);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2670,7 +2670,7 @@ button {
 	border-radius: 4px;
 	color: var(--fg);
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	text-align: left;
 	cursor: pointer;
 }
@@ -2698,7 +2698,7 @@ button {
 
 .breadcrumb-picker-empty {
 	padding: 10px 8px;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -2714,7 +2714,7 @@ button {
 
 .tab {
 	font-family: var(--font-mono);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	color: var(--fg);
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -2728,7 +2728,7 @@ button {
 
 .status {
 	color: var(--fg-dim);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	white-space: nowrap;
 }
 
@@ -2758,7 +2758,7 @@ button {
 	max-width: 920px;
 	margin: 0 auto;
 	/* Same scale the chat bubbles use; `.md` itself carries no font sizing. */
-	font-size: 13px;
+	font-size: calc(13px * var(--font-scale, 1));
 	line-height: 1.6;
 }
 
@@ -2817,7 +2817,7 @@ button {
 .tree-hint {
 	padding: 4px 10px;
 	color: var(--fg-dim);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 }
 
 .tree-hint.error {
@@ -2837,7 +2837,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 4px;
 	color: var(--fg);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	padding: 3px 7px;
 	outline: none;
 }
@@ -2848,7 +2848,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 4px;
 	color: var(--fg);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	padding: 3px 7px;
 	outline: none;
 }
@@ -2888,7 +2888,7 @@ button {
 	border-radius: 3px;
 	color: var(--fg);
 	font-family: var(--font-mono);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	padding: 1px 4px;
 	outline: none;
 }
@@ -2913,7 +2913,7 @@ button {
 	border: none;
 	border-radius: 4px;
 	color: var(--fg);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	text-align: left;
 	padding: 5px 10px;
 	cursor: pointer;
@@ -2957,7 +2957,7 @@ button {
 
 .stat-pill {
 	flex: none;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	border: 1px solid var(--border);
 	border-radius: 10px;
@@ -2994,7 +2994,7 @@ button {
 	padding: 2px 8px;
 	border: 1px solid var(--border);
 	border-radius: 10px;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg);
 	white-space: nowrap;
 	overflow: hidden;
@@ -3040,7 +3040,7 @@ button {
 
 .task-chip-meta {
 	font-family: var(--font-mono);
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -3065,7 +3065,7 @@ button {
 	border-bottom: 1px solid var(--border);
 	color: var(--fg-dim);
 	font: inherit;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	text-align: left;
 	cursor: pointer;
 }
@@ -3116,7 +3116,7 @@ button {
 }
 
 .task-monitor-head strong {
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 }
 
 .task-monitor-head .link-btn {
@@ -3126,7 +3126,7 @@ button {
 .task-monitor-empty {
 	padding: 16px 4px;
 	color: var(--fg-dim);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	text-align: center;
 }
 
@@ -3152,7 +3152,7 @@ button {
 .task-monitor-desc {
 	flex: 1;
 	min-width: 0;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3161,7 +3161,7 @@ button {
 .task-monitor-meta {
 	flex: none;
 	font-family: var(--font-mono);
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -3172,7 +3172,7 @@ button {
 }
 
 .task-monitor-actions .chip {
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	padding: 2px 8px;
 }
 
@@ -3192,7 +3192,7 @@ button {
 	border: 1px solid var(--border);
 	border-left: 2px solid var(--border);
 	border-radius: 6px;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	overflow: hidden;
 }
 
@@ -3233,7 +3233,7 @@ button {
 	content: '▸';
 	flex: none;
 	width: 9px;
-	font-size: 9px;
+	font-size: calc(9px * var(--font-scale, 1));
 	line-height: 1;
 	color: var(--fg-dim);
 	transition: transform 120ms, color 120ms;
@@ -3278,14 +3278,14 @@ button {
 	flex: none;
 	margin: 0;
 	font-family: var(--font-mono);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 }
 
 .tool-summary {
 	flex: 1;
 	min-width: 0;
 	font-family: var(--font-mono);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-muted);
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3293,7 +3293,7 @@ button {
 
 .tool-tag {
 	flex: none;
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	border: 1px solid var(--border);
 	border-radius: 8px;
@@ -3323,7 +3323,7 @@ button {
 	padding: 6px 9px 8px;
 	border-top: 1px solid var(--border);
 	font-family: var(--font-mono);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 }
 
 .tool-input,
@@ -3347,7 +3347,7 @@ button {
 	list-style: none;
 	cursor: pointer;
 	color: var(--fg-dim);
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 }
 
 .tool-prompt > summary::-webkit-details-marker {
@@ -3383,7 +3383,7 @@ button {
 	display: flex;
 	gap: 6px;
 	font-family: var(--font-mono);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 }
 
 .diff-stat .added {
@@ -3399,7 +3399,7 @@ button {
 	max-height: 320px;
 	overflow: auto;
 	font-family: var(--font-mono);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	line-height: 1.5;
 	white-space: pre;
 }
@@ -3435,7 +3435,7 @@ button {
 	max-height: 320px;
 	overflow: auto;
 	font-family: var(--font-mono);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	line-height: 1.5;
 	white-space: pre;
 }
@@ -3458,7 +3458,7 @@ button {
 	max-height: 300px;
 	overflow: auto;
 	font-family: var(--font-mono);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	line-height: 1.5;
 	white-space: pre;
 }
@@ -3486,7 +3486,7 @@ button {
 .task-line {
 	display: flex;
 	gap: 6px;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	color: var(--fg);
 }
 
@@ -3501,7 +3501,7 @@ button {
 .tool-raw > summary {
 	cursor: pointer;
 	color: var(--fg-dim);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	list-style: none;
 	user-select: none;
 }
@@ -3519,7 +3519,7 @@ button {
 }
 
 .question-answer {
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	color: var(--ok);
 }
 
@@ -3531,7 +3531,7 @@ button {
 .plan-body {
 	max-height: 420px;
 	overflow: auto;
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 }
 
 /* A fetched page is already markdown; it gets the same fixed-height scroller as
@@ -3539,7 +3539,7 @@ button {
 .web-body {
 	max-height: 420px;
 	overflow: auto;
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 }
 
 .diff-more,
@@ -3567,7 +3567,7 @@ button {
 .kv {
 	display: flex;
 	gap: 8px;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -3607,7 +3607,7 @@ button {
 .composer-hint {
 	flex: 1;
 	align-self: center;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -3633,12 +3633,12 @@ button {
 
 .permission-title {
 	color: var(--warn);
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 	font-weight: 600;
 }
 
 .permission-hint {
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -3651,7 +3651,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 4px;
 	font-family: var(--font-mono);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-muted);
 	white-space: pre-wrap;
 	word-break: break-word;
@@ -3670,7 +3670,7 @@ button {
 	border: none;
 	border-radius: 4px;
 	color: #fff;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -3714,7 +3714,7 @@ button {
 	align-items: baseline;
 	flex-wrap: wrap;
 	gap: 6px;
-	font-size: 12.5px;
+	font-size: calc(12.5px * var(--font-scale, 1));
 	color: var(--fg);
 }
 
@@ -3723,14 +3723,14 @@ button {
 	background: var(--bg-active);
 	border-radius: 3px;
 	color: var(--fg-muted);
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
 }
 
 .question-multi {
 	color: var(--fg-dim);
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 }
 
 .question-options {
@@ -3750,7 +3750,7 @@ button {
 	border-radius: 4px;
 	color: var(--fg);
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	text-align: left;
 	cursor: pointer;
 }
@@ -3770,7 +3770,7 @@ button {
 }
 
 .question-option-desc {
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	opacity: 0.75;
 }
 
@@ -3781,7 +3781,7 @@ button {
 	border-radius: 4px;
 	color: var(--fg);
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 }
 
 .question-freeform:focus {
@@ -3799,7 +3799,7 @@ button {
 	background: var(--surface-sunken);
 	border: 1px solid var(--border);
 	border-radius: 4px;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	color: var(--fg-muted);
 	white-space: pre-wrap;
 	word-break: break-word;
@@ -3882,21 +3882,21 @@ button {
 }
 
 .md h1 {
-	font-size: 18px;
+	font-size: calc(18px * var(--font-scale, 1));
 }
 
 .md h2 {
-	font-size: 16px;
+	font-size: calc(16px * var(--font-scale, 1));
 }
 
 .md h3 {
-	font-size: 14.5px;
+	font-size: calc(14.5px * var(--font-scale, 1));
 }
 
 .md h4,
 .md h5,
 .md h6 {
-	font-size: 13px;
+	font-size: calc(13px * var(--font-scale, 1));
 }
 
 .md ul,
@@ -3927,7 +3927,7 @@ button {
 	background: var(--surface-inset);
 	border-radius: 3px;
 	font-family: var(--font-mono);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 }
 
 .md pre {
@@ -3942,7 +3942,7 @@ button {
 .md pre code {
 	padding: 0;
 	background: none;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	line-height: 1.5;
 }
 
@@ -3968,7 +3968,7 @@ button {
 	width: 100%;
 	margin: 0;
 	border-collapse: collapse;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 }
 
 .md th,
@@ -4066,7 +4066,7 @@ button {
 	background: transparent;
 	color: var(--fg);
 	font: inherit;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	text-align: left;
 	cursor: pointer;
 }
@@ -4106,7 +4106,7 @@ button {
 [data-streamdown='table-fullscreen'] table {
 	width: 100%;
 	border-collapse: collapse;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 }
 
 [data-streamdown='table-fullscreen'] th,
@@ -4176,14 +4176,14 @@ button {
 
 /* A diagram that failed to parse degrades to its source, plus the reason. */
 .md .mermaid-error {
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 }
 
 .md .mermaid-error-note {
 	margin: 0 0 6px;
 	color: var(--danger);
 	font-family: var(--font-mono);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 }
 
 /* ---------- message queue ---------- */
@@ -4202,7 +4202,7 @@ button {
 
 .queue-title {
 	flex: none;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--warn);
 }
 
@@ -4216,7 +4216,7 @@ button {
 	background: var(--warn-bg);
 	border: 1px solid var(--warn-border);
 	border-radius: 10px;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--warn-text);
 	white-space: nowrap;
 }
@@ -4232,13 +4232,13 @@ button {
 .queue-index {
 	flex: none;
 	font-family: var(--font-mono);
-	font-size: 9px;
+	font-size: calc(9px * var(--font-scale, 1));
 	color: var(--warn-dim);
 }
 
 .queue-hint {
 	flex: none;
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	color: var(--warn-dim);
 }
 
@@ -4251,7 +4251,7 @@ button {
 	border-radius: 6px;
 	background: transparent;
 	color: var(--warn-text);
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	line-height: 15px;
 	cursor: pointer;
 }
@@ -4269,7 +4269,7 @@ button {
 	border-radius: 6px;
 	background: transparent;
 	color: var(--warn-dim);
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	line-height: 15px;
 	cursor: pointer;
 }
@@ -4300,20 +4300,20 @@ button {
 
 .auth-title {
 	margin: 0;
-	font-size: 18px;
+	font-size: calc(18px * var(--font-scale, 1));
 	font-weight: 600;
 	color: var(--fg);
 }
 
 .auth-sub {
 	margin: 4px 0 18px;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
 .auth-label {
 	margin-bottom: 4px;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -4325,7 +4325,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 4px;
 	color: var(--fg);
-	font-size: 13px;
+	font-size: calc(13px * var(--font-scale, 1));
 }
 
 .auth-input:focus {
@@ -4335,7 +4335,7 @@ button {
 
 .auth-error {
 	margin-bottom: 10px;
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	color: var(--danger-text);
 }
 
@@ -4347,7 +4347,7 @@ button {
 	border: none;
 	border-radius: 4px;
 	color: #fff;
-	font-size: 13px;
+	font-size: calc(13px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -4364,7 +4364,7 @@ button {
 
 .auth-hint {
 	margin: 12px 0 0;
-	font-size: 10.5px;
+	font-size: calc(10.5px * var(--font-scale, 1));
 	line-height: 1.5;
 	color: var(--fg-dim);
 }
@@ -4415,7 +4415,7 @@ button {
 }
 
 .terminal-overlay-text {
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -4425,7 +4425,7 @@ button {
 	border: none;
 	border-radius: 4px;
 	color: #fff;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -4455,7 +4455,7 @@ button {
 	border: none;
 	border-bottom: 2px solid transparent;
 	color: var(--fg-dim);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -4479,7 +4479,7 @@ button {
 	text-align: center;
 	border-radius: 50%;
 	color: var(--fg-dim);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 }
 
 .terminal-tab-close:hover {
@@ -4491,13 +4491,13 @@ button {
 	width: 22px;
 	padding: 5px 0;
 	text-align: center;
-	font-size: 14px;
+	font-size: calc(14px * var(--font-scale, 1));
 }
 
 .terminal-path {
 	flex: none;
 	font-family: var(--font-mono);
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	white-space: nowrap;
 	overflow: hidden;
@@ -4515,7 +4515,7 @@ button {
 	background: var(--surface-raised);
 	border: 1px solid var(--border);
 	border-radius: 10px;
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -4524,7 +4524,7 @@ button {
 	border: none;
 	padding: 0;
 	color: var(--accent);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -4540,7 +4540,7 @@ button {
 	border-left: 2px solid var(--border);
 	border-radius: 6px;
 	overflow: hidden;
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 }
 
 .bash-card.running {
@@ -4577,7 +4577,7 @@ button {
 	display: inline-flex;
 	justify-content: center;
 	width: 9px;
-	font-size: 9px;
+	font-size: calc(9px * var(--font-scale, 1));
 	line-height: 1;
 	color: var(--fg-dim);
 	transition: transform 120ms, color 120ms;
@@ -4598,7 +4598,7 @@ button {
 .bash-glyph {
 	flex: none;
 	font-family: var(--font-mono);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	color: var(--ok);
 }
 
@@ -4609,13 +4609,13 @@ button {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	font-family: var(--font-mono);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 	color: var(--fg);
 }
 
 .bash-status {
 	flex: none;
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	padding: 0 6px;
 	border: 1px solid var(--border);
 	border-radius: 8px;
@@ -4646,7 +4646,7 @@ button {
 }
 
 .bash-desc {
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -4671,7 +4671,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 3px;
 	color: var(--fg-dim);
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	cursor: pointer;
 	opacity: 0;
 	transition: opacity 120ms;
@@ -4696,7 +4696,7 @@ button {
 }
 
 .bash-pending {
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 	font-style: italic;
 }
@@ -4706,7 +4706,7 @@ button {
 .code-highlight {
 	margin: 0;
 	font-family: var(--font-mono);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	line-height: 1.5;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
@@ -4750,7 +4750,7 @@ button {
 	border: 1px solid var(--border);
 	border-radius: 4px;
 	color: var(--fg);
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	cursor: pointer;
 }
 
@@ -4769,7 +4769,7 @@ button {
 }
 
 .toolbar-label {
-	font-size: 11px;
+	font-size: calc(11px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 
@@ -4802,7 +4802,7 @@ button {
 	border: none;
 	border-radius: 4px;
 	color: var(--fg);
-	font-size: 12px;
+	font-size: calc(12px * var(--font-scale, 1));
 	text-align: left;
 	cursor: pointer;
 }
@@ -4818,12 +4818,12 @@ button {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	font-family: var(--font-mono);
-	font-size: 11.5px;
+	font-size: calc(11.5px * var(--font-scale, 1));
 }
 
 .menu-hint {
 	flex: none;
-	font-size: 10px;
+	font-size: calc(10px * var(--font-scale, 1));
 	color: var(--fg-dim);
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { gitFile } from '../api';
 import { languageForPath, monaco } from '../monacoSetup';
 import { getTheme, onThemeChange, type ThemeName } from '../theme';
+import { getFontScale, onFontScaleChange } from '../fontScale';
 import { t } from '../i18n';
 
 interface DiffViewProps {
@@ -48,9 +49,10 @@ export function DiffView({ root, filePath, revision }: DiffViewProps) {
 			// Monaco draws its own change map on the right edge; it used to be
 			// turned off here, which is why there was no overview at all.
 			renderOverviewRuler: true,
-			fontSize: 12,
+			fontSize: Math.round(12 * getFontScale()),
 		});
 		diffRef.current = diffEditor;
+		const offFontScale = onFontScaleChange(scale => diffEditor.updateOptions({ fontSize: Math.round(12 * scale) }));
 		// The hunks are computed asynchronously; this is the only signal that
 		// `getLineChanges()` is worth reading.
 		const diffSubscription = diffEditor.onDidUpdateDiff(() => {
@@ -89,6 +91,7 @@ export function DiffView({ root, filePath, revision }: DiffViewProps) {
 		})();
 
 		return () => {
+			offFontScale();
 			disposed = true;
 			diffSubscription.dispose();
 			if (diffRef.current === diffEditor) {

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import type { FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 import { readAgentUiConfig, underAnyRoot } from './appConfig.js';
+import { TRANSCRIPT_PAGE_BYTES } from './config.js';
 import { groupForSession } from './groups.js';
 import { invalidateProjectsCache, listProjects, projectsDir } from './projects.js';
 import { JsonStore } from './store.js';
@@ -112,8 +113,6 @@ interface ParsedTranscript {
 const MAX_ITEMS = 4000;
 /** A subagent log untouched this long is a leftover, not a live agent. */
 const ACTIVE_SUBAGENT_MS = 60_000;
-/** Bytes of one transcript page. Big conversations are read in slices. */
-const TRANSCRIPT_PAGE_BYTES = 400 * 1024;
 const MAX_TOOL_TEXT = 4000;
 const TITLE_BUDGET = 60;
 /**

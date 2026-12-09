@@ -5,6 +5,7 @@ import '@xterm/xterm/css/xterm.css';
 import { terminalUrl } from '../api';
 import { t } from '../i18n';
 import { getTheme, onThemeChange, type ThemeName } from '../theme';
+import { getFontScale, onFontScaleChange } from '../fontScale';
 import { findPathTokens, findUrlTokens, resolveTerminalTarget, type TerminalTarget } from './terminalPaths';
 
 /**
@@ -158,6 +159,7 @@ class LiveScreen implements TerminalSession {
 	private readonly _search: SearchAddon;
 	private readonly _listeners = new Set<(state: TerminalState) => void>();
 	private readonly _onTheme: () => void;
+	private readonly _onFontScale: () => void;
 	private _socket: WebSocket | undefined;
 	private _retryTimer: number | undefined;
 	/** Consecutive failed connects since the last successful open. */
@@ -232,7 +234,7 @@ class LiveScreen implements TerminalSession {
 		this._term = new XTerm({
 			convertEol: true,
 			cursorBlink: true,
-			fontSize: 12,
+			fontSize: Math.round(12 * getFontScale()),
 			fontFamily: 'Consolas, "Cascadia Mono", "SFMono-Regular", monospace',
 			theme: XTERM_THEMES[getTheme()],
 			scrollback: 5000,
@@ -251,6 +253,14 @@ class LiveScreen implements TerminalSession {
 		});
 		this._onTheme = onThemeChange(theme => {
 			this._term.options.theme = XTERM_THEMES[theme];
+		});
+		this._onFontScale = onFontScaleChange(scale => {
+			this._term.options.fontSize = Math.round(12 * scale);
+			// Only a visible screen can be fitted; a detached one gets the new
+			// size and fits when it is attached again.
+			if (this._host.isConnected) {
+				this._fit.fit();
+			}
 		});
 		document.addEventListener('visibilitychange', this._onVisibility);
 		this._connect();
@@ -529,6 +539,7 @@ class LiveScreen implements TerminalSession {
 			this._retryTimer = undefined;
 		}
 		this._onTheme();
+		this._onFontScale();
 		document.removeEventListener('visibilitychange', this._onVisibility);
 		this._socket?.close();
 		this._socket = undefined;
