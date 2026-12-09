@@ -58,7 +58,7 @@ import { resolveModels } from './models.js';
 import { BadRequestError, PathOutsideRootError, readStringQuery, resolveRoot, shouldIgnore, toAbsolute } from './paths.js';
 import { addPersistedRoot } from './projectStore.js';
 import { invalidateProjectsCache, listProjects, slugFor } from './projects.js';
-import { deleteSession, listAllSessions, readTranscriptById, renameSession, searchSessions, setSessionArchived } from './sessions.js';
+import { deleteSession, listAllSessions, readTranscriptById, renameSession, searchSessions, setSessionArchived, setSessionPinned } from './sessions.js';
 import {
 	closeTerminal,
 	createTerminal,
@@ -602,11 +602,12 @@ app.get('/api/sessions/:id', async (req, res) => {
  * untouched so the CLI can still resume it.
  */
 app.patch('/api/sessions/:id', async (req, res) => {
-	const body = req.body as { title?: unknown; archived?: unknown } | undefined;
+	const body = req.body as { title?: unknown; archived?: unknown; pinned?: unknown } | undefined;
 	const hasTitle = typeof body?.title === 'string';
 	const hasArchived = typeof body?.archived === 'boolean';
-	if (!hasTitle && !hasArchived) {
-		throw new BadRequestError('`title` or `archived` is required.');
+	const hasPinned = typeof body?.pinned === 'boolean';
+	if (!hasTitle && !hasArchived && !hasPinned) {
+		throw new BadRequestError('`title`, `archived` or `pinned` is required.');
 	}
 	if (hasTitle) {
 		if (!await renameSession(req.params.id, body.title as string)) {
@@ -616,6 +617,12 @@ app.patch('/api/sessions/:id', async (req, res) => {
 	}
 	if (hasArchived) {
 		if (!await setSessionArchived(req.params.id, body.archived === true)) {
+			res.status(404).json({ error: '会话不存在。' });
+			return;
+		}
+	}
+	if (hasPinned) {
+		if (!await setSessionPinned(req.params.id, body.pinned === true)) {
 			res.status(404).json({ error: '会话不存在。' });
 			return;
 		}

@@ -24,6 +24,8 @@ export interface SessionEntry {
 	readonly archived: boolean;
 	/** The group this conversation belongs to; renders under that heading. */
 	readonly groupId?: string;
+	/** Set when the user pinned this conversation to the top of the rail. */
+	readonly pinnedAt?: number;
 }
 
 /** One content hit from the full-text search across transcripts. */
@@ -339,6 +341,13 @@ export async function renameSession(sessionId: string, title: string): Promise<v
 	await requestJson(`/api/sessions/${encodeURIComponent(sessionId)}`, {
 		method: 'PATCH',
 		body: JSON.stringify({ title }),
+	});
+}
+
+export async function pinSession(sessionId: string, pinned: boolean): Promise<void> {
+	await requestJson(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+		method: 'PATCH',
+		body: JSON.stringify({ pinned }),
 	});
 }
 

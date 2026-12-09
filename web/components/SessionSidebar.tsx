@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { searchSessions, type GroupInfo, type OpenedProject, type ProjectInfo, type SessionEntry, type SessionMatch } from '../api';
+import { type GroupInfo, type OpenedProject, type ProjectInfo, type SessionEntry, type SessionMatch } from '../api';
 import { t, useLang } from '../i18n';
 import { ALL, ProjectFilter } from './ProjectFilter';
 import { projectLabels } from '../projectNames';
@@ -72,12 +72,24 @@ function writeGrouping(value: Grouping): void {
  * Returns a comparator that orders by one of the three modes. `created` and
  * `updated` are descending (newest first), `name` is alphabetical.
  */
-function sortBy<T>(mode: SortMode, nameOf: (item: T) => string, timeOf: (item: T) => { created: number; updated: number }): (a: T, b: T) => number {
-	if (mode === 'name') {
-		return (a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: 'base' });
+function sortBy<T>(
+	mode: SortMode,
+	nameOf: (item: T) => string,
+	timeOf: (item: T) => { created: number; updated: number },
+	pinnedOf?: (item: T) => number | undefined,
+): (a: T, b: T) => number {
+	const base = mode === 'name'
+		? (a: T, b: T) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: 'base' })
+		: (a: T, b: T) => timeOf(b)[mode === 'created' ? 'created' : 'updated'] - timeOf(a)[mode === 'created' ? 'created' : 'updated'];
+	if (!pinnedOf) {
+		return base;
 	}
-	const field = mode === 'created' ? 'created' : 'updated';
-	return (a, b) => timeOf(b)[field] - timeOf(a)[field];
+	// Pinned items always lead, newest pin first; the rest keep the chosen mode.
+	return (a, b) => {
+		const pa = pinnedOf(a) ?? 0;
+		const pb = pinnedOf(b) ?? 0;
+		return pa === pb ? base(a, b) : pb - pa;
+	};
 }
 
 /**
@@ -104,21 +116,6 @@ function writeProjectSort(value: ProjectSort): void {
 	} catch {
 		// Same as above: the rail still works, it just forgets.
 	}
-}
-
-/** Marks the query inside a result snippet without using dangerouslySetInnerHTML. */
-function Highlighted({ text, query }: { readonly text: string; readonly query: string }) {
-	const at = text.toLowerCase().indexOf(query.trim().toLowerCase());
-	if (at < 0 || query.trim() === '') {
-		return <>{text}</>;
-	}
-	return (
-		<>
-			{text.slice(0, at)}
-			<mark>{text.slice(at, at + query.trim().length)}</mark>
-			{text.slice(at + query.trim().length)}
-		</>
-	);
 }
 
 /** Dropdown for one ordered list; each option names its sorting criterion. */
@@ -150,6 +147,7 @@ interface SessionSidebarProps {
 	readonly groups: readonly GroupInfo[];
 	readonly activeSessionId: string | undefined;
 	readonly onSelectSession: (session: SessionEntry) => void;
+	readonly onPinSession: (session: SessionEntry, pinned: boolean) => void;
 	/** Opens a content-search hit and scrolls the chat to the matching message. */
 	readonly onOpenMatch: (match: SessionMatch) => void;
 	readonly onNewSession: () => void;
@@ -215,6 +213,7 @@ export function SessionSidebar({
 	groups,
 	activeSessionId,
 	onSelectSession,
+	onPinSession,
 	onOpenMatch,
 	onNewSession,
 	onOpenProject,
@@ -284,8 +283,6 @@ export function SessionSidebar({
 	 * a title match is a conversation to open, a body match is a specific line
 	 * to jump to. Empty while the query is short or the search is still running.
 	 */
-	const [contentMatches, setContentMatches] = useState<readonly SessionMatch[]>([]);
-	const [searchingContent, setSearchingContent] = useState(false);
 	/** Filter over the folders that are open; paths get long, so it earns one. */
 	const [projectQuery, setProjectQuery] = useState('');
 	const [renamingGroupId, setRenamingGroupId] = useState<string | undefined>(undefined);
@@ -457,38 +454,6 @@ export function SessionSidebar({
 		|| `${session.title} ${projectName(session.projectId)}`.toLowerCase().includes(search);
 	const matchesGroupName = (group: GroupInfo) => group.name.toLowerCase().includes(search);
 
-	// Full-text search runs on the server because the message bodies live in
-	// jsonl, not in this list. Debounced so typing does not scan every project
-	// on every keystroke; an outdated reply is ignored by matching the query.
-	useEffect(() => {
-		const term = query.trim();
-		if (term.length < 2) {
-			setContentMatches([]);
-			setSearchingContent(false);
-			return;
-		}
-		setSearchingContent(true);
-		const timer = window.setTimeout(() => {
-			void searchSessions(term, showArchived)
-				.then(matches => {
-					if (query.trim() === term) {
-						setContentMatches(matches);
-					}
-				})
-				.catch(() => {
-					if (query.trim() === term) {
-						setContentMatches([]);
-					}
-				})
-				.finally(() => {
-					if (query.trim() === term) {
-						setSearchingContent(false);
-					}
-				});
-		}, 250);
-		return () => window.clearTimeout(timer);
-	}, [query, showArchived]);
-
 	/**
 	 * Ctrl+F is now dispatched centrally in App: the key belongs to whichever
 	 * pane has focus (chat / terminal / editor / this rail), not always to us.
@@ -535,7 +500,7 @@ export function SessionSidebar({
 		const archived = group.archivedAt !== undefined;
 		const members = membersOf(group)
 			.filter(session => session.archived === archived)
-			.sort(sortBy(railSortPrefs.sessions, session => session.title, session => ({ created: session.createdAt, updated: session.updatedAt })));
+			.sort(sortBy(railSortPrefs.sessions, session => session.title, session => ({ created: session.createdAt, updated: session.updatedAt }), s => s.pinnedAt));
 		// A hit on the group name keeps the whole group visible; otherwise only
 		// the conversations whose own text matches — searching "parser" should
 		// not drag in every unrelated conversation that shares a group.
@@ -556,7 +521,7 @@ export function SessionSidebar({
 	const ungrouped = activeSessions.filter(session =>
 		(session.groupId === undefined || !groupIds.has(session.groupId)) && matchesSession(session));
 	const applySessionSort = (list: readonly SessionEntry[]) => [...list].sort(
-		sortBy(railSortPrefs.sessions, session => session.title, session => ({ created: session.createdAt, updated: session.updatedAt })),
+		sortBy(railSortPrefs.sessions, session => session.title, session => ({ created: session.createdAt, updated: session.updatedAt }), s => s.pinnedAt),
 	);
 	const restBuckets = grouping === 'project'
 		? projectBuckets(ungrouped, projectName, projectById, projectSort, railSortPrefs.sessions)
@@ -843,33 +808,7 @@ export function SessionSidebar({
 			 */}
 			{view === 'sessions' ? (
 			<div className="rail-list">
-				{searching && (
-					<div className="content-search">
-						<div className="content-search-head">
-							<span>{searchingContent ? t('搜索消息内容…') : t('消息内容 · {count}', { count: contentMatches.length })}</span>
-						</div>
-						{contentMatches.map((match, index) => (
-							<button
-								type="button"
-								key={`${match.sessionId}:${match.index}:${index}`}
-								className="content-hit"
-								title={`${match.snippet}\n${match.cwd}`}
-								onClick={() => onOpenMatch(match)}
-							>
-								<span className="content-hit-meta">
-									<span className="content-hit-kind">{match.kind}</span>
-									<span className="content-hit-title">{match.title}</span>
-									<span className="content-hit-project">{projectName(match.projectId)}</span>
-								</span>
-								<span className="content-hit-snippet"><Highlighted text={match.snippet} query={query} /></span>
-							</button>
-						))}
-						{!searchingContent && contentMatches.length === 0 && (
-							<div className="content-search-empty">{t('没有在消息内容里找到匹配')}</div>
-						)}
-					</div>
-				)}
-				{/*
+					{/*
 				 * Groups are the one cross-project thing in the rail, and the only
 				 * way to make one used to be a hover button on a conversation row
 				 * followed by a text field inside its menu. The entry lives here
@@ -1081,6 +1020,14 @@ export function SessionSidebar({
 											>
 												<button
 													type="button"
+													className={`session-action pin${session.pinnedAt !== undefined ? ' active' : ''}`}
+													title={t(session.pinnedAt !== undefined ? '取消置顶' : '置顶到列表顶部')}
+													onClick={() => onPinSession(session, session.pinnedAt === undefined)}
+												>
+													<Icon name={session.pinnedAt !== undefined ? 'unpin' : 'pin'} />
+												</button>
+												<button
+													type="button"
 													className={`session-action group${session.groupId ? ' assigned' : ''}`}
 													title={session.groupId ? t('已在会话组里，点击调整') : t('加入会话组')}
 													onClick={() => {
@@ -1275,7 +1222,7 @@ export function SessionSidebar({
 	);
 }
 
-type IconName = 'rename' | 'archive' | 'unarchive' | 'delete' | 'group' | 'files' | 'restart' | 'chevron';
+type IconName = 'rename' | 'archive' | 'unarchive' | 'delete' | 'group' | 'files' | 'restart' | 'chevron' | 'pin' | 'unpin';
 
 /** Inline so the rail has no icon-font dependency and inherits row color. */
 function Icon({ name }: { readonly name: IconName }) {
@@ -1288,6 +1235,8 @@ function Icon({ name }: { readonly name: IconName }) {
 		group: ['M1.5 2.5h11v3.5h-11z', 'M1.5 8h11v3.5h-11z'],
 		files: ['M3 1.5h5l3 3v8H3z', 'M8 1.5v3h3', 'M5 6.5h4', 'M5 9h4'],
 		restart: ['M13 8a5 5 0 1 1-1.7-3.8', 'M13 1.8v3.6h-3.6'],
+		pin: ['M6 1.5h2l-.5 4 2.5 2H4l2.5-2z', 'M7 7.5v5'],
+		unpin: ['M6 1.5h2l-.5 4 2.5 2H4l2.5-2z', 'M7 7.5v5', 'M3 3l8 8'],
 		// Points right when folded, down when open (CSS rotates it).
 		chevron: ['M5.5 3.5l4 3.5-4 3.5'],
 	};
@@ -1339,7 +1288,7 @@ function projectBuckets(
 		}
 	}
 	const blocks = [...byProject.entries()].map(([projectId, members]): Bucket => {
-		const sorted = [...members].sort(sortBy(sessionSort, session => session.title, session => ({ created: session.createdAt, updated: session.updatedAt })));
+		const sorted = [...members].sort(sortBy(sessionSort, session => session.title, session => ({ created: session.createdAt, updated: session.updatedAt }), s => s.pinnedAt));
 		return {
 			label: nameOf(projectId),
 			project: { id: projectId, label: nameOf(projectId), hint: projectById.get(projectId)?.cwd },

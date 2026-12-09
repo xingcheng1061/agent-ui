@@ -633,6 +633,11 @@ button {
 	border-color: var(--danger, #e05252);
 }
 
+.session-action.pin.active {
+	color: var(--accent);
+	border-color: var(--accent);
+}
+
 .session-row.archived .session-pick {
 	opacity: 0.65;
 }

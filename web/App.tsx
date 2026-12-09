@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
 	archiveGroup,
 	archiveSession,
+	pinSession,
 	createGroup,
 	deleteGroup,
 	deleteSession,
@@ -511,7 +512,21 @@ export function App() {
 			.catch(reason => window.alert(t('重命名失败：{error}', { error: String(reason) })));
 	};
 
+	const pinSessionEntry = (session: SessionEntry, pinned: boolean) => {
+		void pinSession(session.id, pinned)
+			.then(() => refresh())
+			.catch(reason => window.alert(t(pinned ? '置顶失败：{error}' : '取消置顶失败：{error}', { error: String(reason) })));
+	};
+
 	const archiveSessionEntry = (session: SessionEntry, archived: boolean) => {
+		if (archived) {
+			// Archiving hides the session from the default list. Though reversible,
+			// it looks like a disappearance, so ask before doing it.
+			const confirmed = window.confirm(t('归档会话「{title}」？\n\n它会从默认列表隐藏（可在「显示归档」里找回），记录文件保留。', { title: session.title }));
+			if (!confirmed) {
+				return;
+			}
+		}
 		void archiveSession(session.id, archived)
 			.then(() => refresh())
 			.catch(reason => window.alert(t(archived ? '归档失败：{error}' : '取消归档失败：{error}', { error: String(reason) })));
@@ -796,6 +811,7 @@ export function App() {
 					onDeleteProject={deleteProjectRecord}
 					onRenameSession={renameSessionEntry}
 					onArchiveSession={archiveSessionEntry}
+					onPinSession={pinSessionEntry}
 					onDeleteSession={deleteSessionEntry}
 					onAssignGroup={assignGroup}
 					onCreateGroup={createGroupWith}

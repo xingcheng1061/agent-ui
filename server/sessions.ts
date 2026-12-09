@@ -134,6 +134,8 @@ const TITLE_HEAD_BYTES = 64 * 1024;
 interface SessionMeta {
 	readonly title?: string;
 	readonly archivedAt?: number;
+	/** Timestamp when the user pinned this session to the top of the rail. */
+	readonly pinnedAt?: number;
 }
 
 const metaStore = new JsonStore<Record<string, SessionMeta>>('session-meta.json', {});
@@ -196,7 +198,11 @@ function aiTitleOf(chunk: string): string | undefined {
  * in — and the file only grows afterwards. So the scan covers everything, and
  * the result is cached: the sidebar re-reads titles for every session on every
  * refresh, and rescanning megabytes each time would be the new bottleneck.
+ *
+ * Bounded LRU: Map iteration order is insertion order, so a hit is refreshed
+ * by re-inserting and an overflow evicts the least-recently-used entry.
  */
+const TITLE_CACHE_LIMIT = 512;
 const titleCache = new Map<string, { readonly size: number; readonly mtimeMs: number; readonly title: string }>();
 
 async function readTitle(filePath: string): Promise<string> {
@@ -208,10 +214,18 @@ async function readTitle(filePath: string): Promise<string> {
 		const stat = await handle.stat();
 		const cached = titleCache.get(filePath);
 		if (cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs) {
+			titleCache.delete(filePath);
+			titleCache.set(filePath, cached);
 			return cached.title;
 		}
 		const title = (await scanAiTitle(handle, stat.size)) ?? (await firstUserText(handle));
 		titleCache.set(filePath, { size: stat.size, mtimeMs: stat.mtimeMs, title });
+		if (titleCache.size > TITLE_CACHE_LIMIT) {
+			const oldest = titleCache.keys().next().value;
+			if (oldest !== undefined) {
+				titleCache.delete(oldest);
+			}
+		}
 		return title;
 	} finally {
 		await handle.close();
@@ -324,7 +338,16 @@ export async function listAllSessions(options: { readonly includeArchived?: bool
 		|| underAnyRoot(entry.cwd, config.autoArchive)
 		|| groupForSession(entry.id)?.archivedAt !== undefined;
 
-	shown.sort((a, b) => b.updatedAt - a.updatedAt);
+	// Pinned sessions float to the top; among pins the most recently pinned
+	// wins, and the rest keep the default newest-first order.
+	shown.sort((a, b) => {
+		const pa = meta[metaKey(a.projectId, a.id)]?.pinnedAt ?? 0;
+		const pb = meta[metaKey(b.projectId, b.id)]?.pinnedAt ?? 0;
+		if (pa !== pb) {
+			return pb - pa;
+		}
+		return b.updatedAt - a.updatedAt;
+	});
 	const visible = options.includeArchived === true
 		? shown
 		: shown.filter(entry => !archived(entry));
@@ -341,6 +364,7 @@ export async function listAllSessions(options: { readonly includeArchived?: bool
 			createdAt: entry.createdAt,
 			size: entry.size,
 			archived: archived(entry),
+			pinnedAt: custom?.pinnedAt,
 			// Groups live in their own file, so the rail cannot see them otherwise.
 			groupId: groupForSession(entry.id)?.id,
 		};
@@ -456,6 +480,26 @@ export async function renameSession(sessionId: string, title: string): Promise<b
 	return true;
 }
 
+/** Pins a session to the top of the rail; the timestamp orders multiple pins. */
+export async function setSessionPinned(sessionId: string, pinned: boolean): Promise<boolean> {
+	const found = await findSession(sessionId);
+	if (!found) {
+		return false;
+	}
+	await metaStore.update(draft => {
+		const key = metaKey(found.projectId, sessionId);
+		const { pinnedAt: _current, ...rest } = draft[key] ?? {};
+		if (pinned) {
+			draft[key] = { ...rest, pinnedAt: Date.now() };
+		} else if (Object.keys(rest).length > 0) {
+			draft[key] = rest;
+		} else {
+			delete draft[key];
+		}
+	});
+	return true;
+}
+
 /** Hides a session from the default list without touching its transcript. */
 export async function setSessionArchived(sessionId: string, archived: boolean): Promise<boolean> {
 	const found = await findSession(sessionId);
@@ -511,6 +555,7 @@ export async function deleteSession(sessionId: string): Promise<boolean> {
 		return false;
 	}
 	await rmWithRetry(found.filePath, false);
+	titleCache.delete(found.filePath);
 	// `<session>/subagents/` holds the steps of every subagent it spawned.
 	await rmWithRetry(path.join(path.dirname(found.filePath), sessionId), true).catch(() => undefined);
 	await metaStore.update(draft => {
