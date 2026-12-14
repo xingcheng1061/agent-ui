@@ -542,6 +542,14 @@ class AgentConnection {
 	/** Runs one client command; also used to replay commands buffered during setup. */
 	dispatch(raw: string): void {
 		try {
+			// A group change (or a kill from another tab) disposes the process and
+			// removes it from `live`, but this socket still holds `_entry`. Any
+			// command against such a session would be dropped into a dead process
+			// with no reply, so forget the stale reference and let the command
+			// re-attach or spawn against the current process.
+			if (this._entry && ![...this._live.values()].includes(this._entry)) {
+				this._entry = undefined;
+			}
 			this._onMessage(raw);
 		} catch (error) {
 			// A spawn failure used to be swallowed here, leaving the UI on a
