@@ -877,6 +877,34 @@ button {
 	color: var(--fg-dim);
 }
 
+.rail-fold-all {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 3px;
+	color: var(--fg-dim);
+	cursor: pointer;
+}
+
+.rail-fold-all:hover {
+	background: var(--bg);
+	border-color: var(--border);
+	color: var(--fg);
+}
+
+.rail-fold-all svg {
+	transform: rotate(90deg);
+}
+
+.rail-fold-all.folded svg {
+	transform: rotate(0deg);
+}
+
 .rail-sort-picker {
 	display: block;
 	flex: 1;
@@ -1343,6 +1371,25 @@ button {
 	color: var(--fg-dim);
 	font-size: calc(12px * var(--font-scale, 1));
 	line-height: 1.7;
+}
+
+/* ---------- hover tooltip ---------- */
+
+.hover-tip {
+	position: fixed;
+	z-index: 40;
+	transform: translateX(-50%);
+	max-width: 280px;
+	padding: 5px 8px;
+	background: var(--bg-elevated);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+	color: var(--fg);
+	font-size: calc(11.5px * var(--font-scale, 1));
+	line-height: 1.45;
+	white-space: pre-line;
+	pointer-events: none;
 }
 
 /* ---------- new session dialog ---------- */

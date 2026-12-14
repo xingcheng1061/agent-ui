@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+	addProject,
 	archiveGroup,
 	archiveSession,
+	pinGroup,
 	pinSession,
 	createGroup,
 	deleteGroup,
@@ -32,6 +34,7 @@ import {
 import { AuthPage } from './components/AuthPage';
 import { ChatPanel } from './components/ChatPanel';
 import { GroupFilesDialog } from './components/GroupFilesDialog';
+import { HoverTip } from './components/HoverTip';
 import { NewSessionDialog } from './components/NewSessionDialog';
 import { PasswordDialog } from './components/PasswordDialog';
 import { SessionSidebar } from './components/SessionSidebar';
@@ -123,7 +126,9 @@ export function App() {
 	// record exists on the service even if this tab refreshes before seeing it.
 	useEffect(() => {
 		if (active?.browse && !openedProjects.some(item => item.root === active.root)) {
-			void touchOpenedProject(active.root)
+			void addProject(active.root)
+				.catch(() => undefined)
+				.then(() => touchOpenedProject(active.root))
 				.then(setOpenedProjects)
 				.catch(() => undefined);
 		}
@@ -292,6 +297,9 @@ export function App() {
 		void (async () => {
 			let migrated: readonly OpenedProject[] = [];
 			for (const root of roots) {
+				// Legacy entries were only listed as "open" but never registered as
+				// allowed roots, so their files could not be read or saved.
+				await addProject(root).catch(() => undefined);
 				migrated = await touchOpenedProject(root);
 			}
 			setOpenedProjects(migrated);
@@ -588,6 +596,7 @@ export function App() {
 	/** Switches to a folder that is already open, without re-picking it. */
 	const activateProject = async (root: string) => {
 		showProject(root);
+		await addProject(root).catch(() => undefined);
 		await touchOpenedProject(root).then(setOpenedProjects).catch(() => undefined);
 	};
 
@@ -596,6 +605,14 @@ export function App() {
 	 * stay, so it can be restored later.
 	 */
 	const archiveProject = async (root: string, archived: boolean) => {
+		if (archived) {
+			// The project disappears from the rail immediately, and if it is the
+			// one on screen the whole workspace clears — confirm before doing it.
+			const confirmed = window.confirm(t('归档项目「{root}」？\n\n它会从列表隐藏（可恢复），磁盘上的文件不受影响。', { root }));
+			if (!confirmed) {
+				return;
+			}
+		}
 		try {
 			await setOpenedProjectArchived(root, archived);
 			setOpenedProjects(current => current.map(item => item.root === root
@@ -680,8 +697,21 @@ export function App() {
 			.catch(reason => window.alert(t('重命名会话组失败：{error}', { error: String(reason) })));
 	};
 
+	const pinGroupEntry = (group: GroupInfo, pinned: boolean) => {
+		void pinGroup(group.id, pinned)
+			.then(() => refresh())
+			.catch(reason => window.alert(t(pinned ? '置顶会话组失败：{error}' : '取消置顶会话组失败：{error}', { error: String(reason) })));
+	};
+
 	/** Whole-group archive: the server flags the group, the members follow. */
 	const archiveGroupEntry = (group: GroupInfo, archived: boolean) => {
+		if (archived) {
+			// The whole group and all its members vanish from the default list.
+			const confirmed = window.confirm(t('归档会话组「{name}」？\n\n整个组和它的成员都会从默认列表隐藏（可在「显示归档」里找回），记录文件保留。', { name: group.name }));
+			if (!confirmed) {
+				return;
+			}
+		}
 		void archiveGroup(group.id, archived)
 			.then(() => refresh())
 			.catch(reason => window.alert(t('归档会话组失败：{error}', { error: String(reason) })));
@@ -725,6 +755,7 @@ export function App() {
 
 	return (
 		<div className="app">
+			<HoverTip />
 			<header className="topbar">
 				<span className="topbar-title">
 					{active?.browse
@@ -816,6 +847,7 @@ export function App() {
 					onAssignGroup={assignGroup}
 					onCreateGroup={createGroupWith}
 					onRenameGroup={renameGroupEntry}
+					onPinGroup={pinGroupEntry}
 					onArchiveGroup={archiveGroupEntry}
 					onDeleteGroup={deleteGroupEntry}
 					onOpenGroupFiles={setGroupFiles}

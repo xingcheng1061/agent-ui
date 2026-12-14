@@ -33,6 +33,8 @@ export interface GroupInfo {
 	 * own before must stay archived when the group comes back.
 	 */
 	readonly archivedAt?: number;
+	/** Pinned groups float to the top of the rail; the timestamp orders pins. */
+	readonly pinnedAt?: number;
 }
 
 /** The writable shape `JsonStore.update` hands to its mutator. */
@@ -42,6 +44,7 @@ interface DraftGroup {
 	createdAt: number;
 	members: string[];
 	archivedAt?: number;
+	pinnedAt?: number;
 }
 
 interface GroupsDocument {
@@ -147,6 +150,24 @@ export async function setGroupArchived(id: string, archived: boolean): Promise<G
 			group.archivedAt = Date.now();
 		} else {
 			delete group.archivedAt;
+		}
+		updated = { ...group, members: [...group.members] };
+	});
+	return updated;
+}
+
+/** Pins a group to the top of the rail; the timestamp orders multiple pins. */
+export async function setGroupPinned(id: string, pinned: boolean): Promise<GroupInfo | undefined> {
+	let updated: GroupInfo | undefined;
+	await store.update(draft => {
+		const group = draft.groups.find(candidate => candidate.id === id);
+		if (!group) {
+			return;
+		}
+		if (pinned) {
+			group.pinnedAt = Date.now();
+		} else {
+			delete group.pinnedAt;
 		}
 		updated = { ...group, members: [...group.members] };
 	});

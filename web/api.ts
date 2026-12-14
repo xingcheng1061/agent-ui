@@ -67,6 +67,8 @@ export interface GroupInfo {
 	readonly members: readonly string[];
 	/** The whole group is archived; its members are hidden with it. */
 	readonly archivedAt?: number;
+	/** Pinned groups float to the top of the rail. */
+	readonly pinnedAt?: number;
 }
 
 /** The two files a group shares; the name doubles as the API path segment. */
@@ -244,6 +246,15 @@ export async function archiveGroup(groupId: string, archived: boolean): Promise<
 	const result = await requestJson<{ group: GroupInfo }>(`/api/groups/${encodeURIComponent(groupId)}`, {
 		method: 'PATCH',
 		body: JSON.stringify({ archived }),
+	});
+	return result.group;
+}
+
+/** Pins a group to the top of the rail; the timestamp orders multiple pins. */
+export async function pinGroup(groupId: string, pinned: boolean): Promise<GroupInfo> {
+	const result = await requestJson<{ group: GroupInfo }>(`/api/groups/${encodeURIComponent(groupId)}`, {
+		method: 'PATCH',
+		body: JSON.stringify({ pinned }),
 	});
 	return result.group;
 }

@@ -40,6 +40,13 @@ interface EditorProps {
 export function Editor({ root, filePath, preview = false, reloadToken = 0, reveal, onDirtyChange, onStatus }: EditorProps) {
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+	/**
+	 * The workspace root can change without remounting this editor: a link in
+	 * the terminal may open a file from another registered project. Commands
+	 * installed once (Ctrl+S) and delayed callbacks must read the current root,
+	 * not the one closed over at mount.
+	 */
+	const rootRef = useRef(root);
 	const dirtySubscriptionRef = useRef<monaco.IDisposable | undefined>(undefined);
 	const cursorSubscriptionRef = useRef<monaco.IDisposable | undefined>(undefined);
 	const currentFileRef = useRef<string | undefined>(undefined);
@@ -70,6 +77,7 @@ export function Editor({ root, filePath, preview = false, reloadToken = 0, revea
 	onDirtyChangeRef.current = onDirtyChange;
 	onStatusRef.current = onStatus;
 	previewRef.current = preview;
+	rootRef.current = root;
 
 	/**
 	 * Diagrams are expensive to lay out, so the preview follows typing on a
@@ -97,7 +105,7 @@ export function Editor({ root, filePath, preview = false, reloadToken = 0, revea
 			return;
 		}
 		try {
-			await writeFile(root, target, model.getValue());
+			await writeFile(rootRef.current, target, model.getValue());
 			onDirtyChangeRef.current(false);
 			onStatusRef.current(`saved ${target}`);
 		} catch (error) {
@@ -161,7 +169,7 @@ export function Editor({ root, filePath, preview = false, reloadToken = 0, revea
 		if (!file || !position) {
 			return;
 		}
-		writeCursor(root, file, { line: position.lineNumber, column: position.column, scrollTop: editor.getScrollTop() });
+		writeCursor(rootRef.current, file, { line: position.lineNumber, column: position.column, scrollTop: editor.getScrollTop() });
 	};
 
 	useEffect(() => {
@@ -254,7 +262,7 @@ export function Editor({ root, filePath, preview = false, reloadToken = 0, revea
 				// it was given, so a truncated one would send every jump to the
 				// wrong place and report phantom errors at the cut.
 				if (chunk.eof && editableRef.current) {
-					trackDocument(root, target, model.getValue());
+					trackDocument(rootRef.current, target, model.getValue());
 				}
 			} catch (error) {
 				onStatusRef.current(String(error));
@@ -406,7 +414,7 @@ export function Editor({ root, filePath, preview = false, reloadToken = 0, revea
 		let cancelled = false;
 		void (async () => {
 			try {
-				const chunk = await readFile(root, target);
+				const chunk = await readFile(rootRef.current, target);
 				if (cancelled) {
 					return;
 				}
@@ -425,7 +433,7 @@ export function Editor({ root, filePath, preview = false, reloadToken = 0, revea
 				}
 				paintLoadState(editor, target);
 				if (completeRef.current && editableRef.current) {
-					trackDocument(root, target, model.getValue());
+					trackDocument(rootRef.current, target, model.getValue());
 					onStatusRef.current(t('已重新载入 {path}', { path: target }));
 				}
 			} catch (error) {

@@ -177,6 +177,7 @@ interface SessionSidebarProps {
 	readonly onAssignGroup: (session: SessionEntry, groupId: string | undefined) => void;
 	readonly onCreateGroup: (name: string, session?: SessionEntry) => void;
 	readonly onRenameGroup: (group: GroupInfo, name: string) => void;
+	readonly onPinGroup: (group: GroupInfo, pinned: boolean) => void;
 	/** Whole-group archive and restore; the members follow the group's flag. */
 	readonly onArchiveGroup: (group: GroupInfo, archived: boolean) => void;
 	readonly onDeleteGroup: (group: GroupInfo) => void;
@@ -230,6 +231,7 @@ export function SessionSidebar({
 	onAssignGroup,
 	onCreateGroup,
 	onRenameGroup,
+	onPinGroup,
 	onArchiveGroup,
 	onDeleteGroup,
 	onOpenGroupFiles,
@@ -493,6 +495,7 @@ export function SessionSidebar({
 		railSortPrefs.groups,
 		group => group.name,
 		group => ({ created: group.createdAt, updated: activityOf(group) }),
+		group => group.pinnedAt,
 	));
 	const groupBucket = (group: GroupInfo): Bucket | undefined => {
 		// An archived group lists its archived members; an active one lists the
@@ -585,6 +588,33 @@ export function SessionSidebar({
 		});
 	};
 
+	/** Group blocks only, so folding them leaves the project blocks alone. */
+	const groupKeys = groupBuckets
+		.map(bucket => blockKey(bucket))
+		.filter((key): key is string => key !== undefined);
+	const allGroupsFolded = groupKeys.length > 0 && groupKeys.every(key => foldedBlocks?.has(key) === true);
+	const toggleAllGroups = () => {
+		if (groupKeys.length === 0) {
+			return;
+		}
+		const fold = !allGroupsFolded;
+		setFoldedBlocks(current => {
+			// Materialise the defaults first so the non-group blocks keep their
+			// current shape while only the groups are switched.
+			const next = new Set(current ?? buckets
+				.map(candidate => (isCollapsed(candidate) ? blockKey(candidate) : undefined))
+				.filter((value): value is string => value !== undefined));
+			for (const key of groupKeys) {
+				if (fold) {
+					next.add(key);
+				} else {
+					next.delete(key);
+				}
+			}
+			return next;
+		});
+	};
+
 	/**
 	 * Creates the group from the rail's own field.
 	 *
@@ -669,6 +699,14 @@ export function SessionSidebar({
 						}}
 					>
 						<Icon name="rename" />
+					</button>
+					<button
+						type="button"
+						className={`session-action pin${group.pinnedAt !== undefined ? ' active' : ''}`}
+						title={group.pinnedAt !== undefined ? t('取消置顶会话组') : t('置顶会话组到顶部')}
+						onClick={() => onPinGroup(group, group.pinnedAt === undefined)}
+					>
+						<Icon name={group.pinnedAt !== undefined ? 'unpin' : 'pin'} />
 					</button>
 					{/* Whole-group archive: the members move to the archived list with it. */}
 					<button
@@ -875,6 +913,16 @@ export function SessionSidebar({
 				<div className="rail-sort-row">
 					<span className="rail-sort-label">{t('会话组')}</span>
 					<SortPicker mode={railSortPrefs.groups} onChange={value => onRailSortChange('groups', value)} label={t('会话组')} />
+					{groupKeys.length > 0 && (
+						<button
+							type="button"
+							className={`rail-fold-all${allGroupsFolded ? ' folded' : ''}`}
+							title={allGroupsFolded ? t('展开所有会话组') : t('收起所有会话组')}
+							onClick={toggleAllGroups}
+						>
+							<Icon name="chevron" />
+						</button>
+					)}
 				</div>
 				<div className="rail-sort-row">
 					<span className="rail-sort-label">{t('会话')}</span>

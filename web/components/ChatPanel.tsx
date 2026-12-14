@@ -8,7 +8,7 @@ import { ChatFind } from './ChatFind';
 import { CodeHighlight, guessLanguage } from './CodeHighlight';
 import { draftKey, readDraft, writeDraft } from './composerDrafts';
 import { TaskMonitor } from './TaskMonitor';
-import { addSentMessage, clearSentMessages, confirmSentMessages, getStream, pruneStreams } from './sessionStore';
+import { getStream, pruneStreams } from './sessionStore';
 import { speechSupported, startDictation, type SpeechFailure } from '../speechRecognition';
 import { Markdown } from './Markdown';
 import { Splitter, clamp, usePersistedSize } from './Splitter';
@@ -545,8 +545,6 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 	 * this marker it would clear `streaming` for the turn that just began.
 	 */
 	const interruptFromSendRef = useRef(0);
-	/** Texts sent before a new session's id arrived from `system`. */
-	const pendingSentRef = useRef<string[]>([]);
 	/** Clears the busy state a moment after the last late delta. */
 	const tailIdleTimerRef = useRef<number | undefined>(undefined);
 	/** Messages waiting for the running turn, mirrored from the server. */
@@ -678,23 +676,7 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 					pendingReloadRef.current = true;
 					return;
 				}
-				const transcriptTexts = new Set(page.items
-					.filter(item => item.kind === 'user')
-					.map(item => item.text ?? ''));
-				// After compaction the page starts past a summary; messages in
-				// `sent` from before it are gone from the model's context and
-				// must not be re-appended below the summary on every reload.
-				if (page.compactedAt !== undefined) {
-					clearSentMessages(id);
-				}
-				confirmSentMessages(id, transcriptTexts);
-				const restored = getStream(id)?.sent ?? [];
-				setItems([
-					...toChatItems(page.items, page.start),
-					...restored
-						.filter(text => !transcriptTexts.has(text))
-						.map(text => ({ kind: 'user' as const, id: nextId(), text })),
-				]);
+				setItems(toChatItems(page.items, page.start));
 				setHasMore(page.hasMore);
 				oldestRef.current = page.start ?? 0;
 				reportClientLog({ event: 'transcript-reload', session: id, items: page.items.length, reason });
@@ -757,22 +739,7 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 					return;
 				}
 				const transcript = page.items;
-				const transcriptTexts = new Set(transcript
-					.filter(item => item.kind === 'user')
-					.map(item => item.text ?? ''));
-				if (page.compactedAt !== undefined) {
-					clearSentMessages(sessionId);
-				}
-				confirmSentMessages(sessionId, transcriptTexts);
-				const restoredSent = getStream(sessionId)?.sent ?? [];
-				setItems([
-					...toChatItems(transcript, page.start),
-					// Messages sent mid-turn are not in the jsonl yet; their bubbles
-					// would vanish on every switch without this.
-					...restoredSent
-						.filter(text => !transcriptTexts.has(text))
-						.map(text => ({ kind: 'user' as const, id: nextId(), text })),
-				]);
+				setItems(toChatItems(transcript, page.start));
 				setHasMore(page.hasMore);
 				oldestRef.current = page.start ?? 0;
 				setStatus(t('已载入 {id}', { id: sessionId.slice(0, 8) }));
@@ -1040,10 +1007,6 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 					if (createdHereRef.current) {
 						createdHereRef.current = false;
 						loadedIdRef.current = event.sessionId;
-						for (const text of pendingSentRef.current) {
-							addSentMessage(event.sessionId, text);
-						}
-						pendingSentRef.current = [];
 					}
 					onSessionStartedRef.current(event.sessionId);
 					setMeta(previous => ({
@@ -1091,8 +1054,7 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 					setQueued(event.items);
 					// A message that leaves the queue is a turn that actually started —
 					// whether it was queued here or before a reload. Draw its bubble now
-					// (not when it was enqueued), and mirror it so a later remount keeps
-					// it until the jsonl catches up.
+					// (not when it was enqueued); the jsonl picks it up from here.
 					const waiting = event.items.map(item => item.text);
 					for (const item of previous) {
 						// Cancelled or promoted here: not a turn that began on its own.
@@ -1103,19 +1065,12 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 							continue;
 						}
 						setItems(items => [...items, { kind: 'user', id: nextId(), text: item.text }]);
-						if (resumeIdRef.current) {
-							addSentMessage(resumeIdRef.current, item.text);
 						}
-					}
 					return;
 				}
 				case 'status':
 					setStatus(t(STATUS_LABEL[event.status] ?? event.status));
 					if (event.status === 'compacted') {
-						// Everything in the local sent mirror predates the summary.
-						// Keep it and the reload will print those bubbles again,
-						// below the compaction where they no longer belong.
-						clearSentMessages(resumeIdRef.current);
 						// The summary is a jsonl record, not a stream event: re-read the
 						// history, after giving the CLI a moment to flush it.
 						window.setTimeout(() => reloadTranscriptRef.current('compacted'), 400);
@@ -1557,15 +1512,9 @@ export function ChatPanel({ root, sessionId, agent, onSessionStarted, onTurnEnd,
 		// The `queue` handler draws the bubble when the server takes it out.
 		const waiting = streamingRef.current && !immediate;
 		if (!waiting) {
+			// The bubble is local to this view until the jsonl catches up; a
+			// session switch re-reads history and relies on that durable copy.
 			setItems(previous => [...previous, { kind: 'user', id: nextId(), text }]);
-			// Keep the bubble across a remount: a message sent mid-turn is not yet
-			// in the jsonl, so re-reading history would omit it.
-			if (resumeIdRef.current) {
-				addSentMessage(resumeIdRef.current, text);
-			} else {
-				// A brand-new session gets its id from the CLI's `system` event.
-				pendingSentRef.current.push(text);
-			}
 		}
 		// Sending a message drops a pending approval on the server side, which
 		// interrupts the old turn. Mark that so its late `result` cannot turn off
