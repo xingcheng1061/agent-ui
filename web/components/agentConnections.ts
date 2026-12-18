@@ -353,6 +353,13 @@ class AgentConnection implements AgentConnectionHandle {
 		if (event.type === 'system') {
 			return;
 		}
+		if (event.type === 'permission_request' || event.type === 'permission_cancelled') {
+			// A request is only valid while it is still pending. The server
+			// replays the truly pending one on attach; recording it here would
+			// resurrect an already-answered prompt every time the panel returns
+			// to this session (there is no `result` in the log to clear it).
+			return;
+		}
 		if (event.type === 'task_started') {
 			setStreamTask(sessionId, {
 				taskId: event.taskId,

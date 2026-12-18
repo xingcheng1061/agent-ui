@@ -159,9 +159,15 @@ export async function hydrateStreams(): Promise<void> {
 	for (const entry of cached) {
 		if (!streams.has(entry.sessionId)) {
 			// Older slots still carry a `sent` array; drop it so the removed
-			// mirror cannot leak back into memory through a reload.
+			// mirror cannot leak back into memory through a reload. Approval
+			// requests are dropped too: only the server knows which are still
+			// pending, and replaying an answered one would resurrect its card.
 			const { sessionId: _id, sent: _legacySent, ...stream } = entry as typeof entry & { sent?: unknown };
-			streams.set(entry.sessionId, { ...stream, updatedAt: stream.updatedAt ?? Date.now() });
+			streams.set(entry.sessionId, {
+				...stream,
+				events: stream.events.filter(event => event.type !== 'permission_request' && event.type !== 'permission_cancelled'),
+				updatedAt: stream.updatedAt ?? Date.now(),
+			});
 		}
 	}
 }
